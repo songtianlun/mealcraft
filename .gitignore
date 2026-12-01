@@ -1,0 +1,19 @@
+# Binaries & runtime data
+/mealcraft
+/bin/
+/data/
+*.db
+*.db-shm
+*.db-wal
+coverage.out
+coverage.html
+
+# Frontend
+web/node_modules/
+internal/static/dist/*
+!internal/static/dist/.gitkeep
+
+# OS & editor files
+.DS_Store
+.idea/
+.vscode/

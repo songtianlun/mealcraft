@@ -1,0 +1,10 @@
+.git
+.github
+data
+mealcraft
+web/node_modules
+internal/static/dist
+*.db
+*.db-shm
+*.db-wal
+.DS_Store

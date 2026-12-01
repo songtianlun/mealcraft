@@ -1,0 +1,172 @@
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack'
+export type IngredientKind = 'ingredient' | 'seasoning'
+export type UserRole = 'admin' | 'user'
+
+export interface User {
+  id: number
+  username: string
+  display_name: string
+  role: UserRole
+  disabled: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface AuthStatus {
+  has_admin: boolean
+  allow_registration: boolean
+  allow_invite_registration: boolean
+}
+
+export interface SystemSettings {
+  allow_registration: boolean
+  allow_invite_registration: boolean
+}
+
+export interface InviteCode {
+  id: number
+  code: string
+  note: string
+  created_by: number
+  max_uses: number
+  used_count: number
+  expires_at?: string
+  revoked: boolean
+  created_at: string
+}
+
+export interface DishIngredient {
+  id?: number
+  dish_id?: number
+  name: string
+  kind: IngredientKind
+  quantity: number
+  unit: string
+  note?: string
+}
+
+export interface Dish {
+  id: number
+  user_id: number
+  name: string
+  category: string
+  meal_types: MealType[]
+  notes: string
+  ingredients: DishIngredient[]
+  created_at: string
+  updated_at: string
+}
+
+export interface IngredientSuggestion {
+  name: string
+  kind: IngredientKind
+  unit: string
+}
+
+export interface SlotConfig {
+  day_of_week: number // 1=Mon ... 7=Sun
+  meal_type: MealType
+  dish_count: number
+}
+
+export interface PlanItem {
+  id?: number
+  plan_id?: number
+  day_of_week: number
+  meal_type: MealType
+  dish_id: number
+  dish_name: string
+  category: string
+  servings: number
+  position: number
+  ingredients?: DishIngredient[]
+}
+
+export interface GrocerySource {
+  dish_name: string
+  day_of_week: number
+  meal_type: MealType
+  quantity: number
+  unit: string
+}
+
+export interface GroceryUnitTotal {
+  quantity: number
+  unit: string
+}
+
+export interface GroceryItem {
+  key: string
+  name: string
+  kind: IngredientKind
+  totals: GroceryUnitTotal[]
+  checked: boolean
+  sources: GrocerySource[]
+}
+
+export interface MealPlan {
+  id: number
+  user_id: number
+  title: string
+  start_date?: string
+  status: 'draft' | 'confirmed'
+  slots: SlotConfig[]
+  items: PlanItem[]
+  groceries?: GroceryItem[]
+  confirmed_at?: string
+  created_at: string
+  updated_at: string
+}
+
+export const DAY_LABELS: Record<number, string> = {
+  1: '周一',
+  2: '周二',
+  3: '周三',
+  4: '周四',
+  5: '周五',
+  6: '周六',
+  7: '周日',
+}
+
+export const MEAL_LABELS: Record<MealType, string> = {
+  breakfast: '早餐',
+  lunch: '午餐',
+  dinner: '晚餐',
+  snack: '加餐',
+}
+
+export const ALL_MEALS: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack']
+
+export const DISH_CATEGORIES = [
+  '荤菜',
+  '素菜',
+  '半荤半素',
+  '汤羹',
+  '主食',
+  '凉菜',
+  '早餐',
+  '其他',
+]
+
+export const COMMON_UNITS = [
+  '个',
+  'g',
+  'kg',
+  'ml',
+  'L',
+  '勺',
+  '瓣',
+  '根',
+  '片',
+  '块',
+  '盒',
+  '条',
+  '把',
+  '适量',
+]
+
+export function formatQty(q: number, unit: string): string {
+  if (!q || q <= 0) return unit || '适量'
+  const clean = Number.isInteger(q) ? String(q) : String(Number(q.toFixed(2)))
+  return `${clean} ${unit}`
+}

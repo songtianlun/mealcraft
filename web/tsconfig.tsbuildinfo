@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/api/client.ts","./src/components/dishmodal.tsx","./src/components/layout.tsx","./src/components/plancreatemodal.tsx","./src/pages/adminpage.tsx","./src/pages/authpage.tsx","./src/pages/dishespage.tsx","./src/pages/plandetailpage.tsx","./src/pages/plannerpage.tsx","./src/types/index.ts"],"version":"5.9.3"}

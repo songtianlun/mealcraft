@@ -1,0 +1,18 @@
+services:
+  mealcraft:
+    image: ghcr.io/songtianlun/mealcraft:latest
+    # To build locally instead of pulling from GHCR, uncomment the next line:
+    # build: .
+    container_name: mealcraft
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    environment:
+      - TZ=Asia/Shanghai
+      - MEALCRAFT_DATA_DIR=/app/data
+      # Set to true when serving behind HTTPS (e.g. menu.skybyte.me)
+      - MEALCRAFT_SECURE_COOKIE=false
+      # Optional: leave empty to auto-generate and persist in SQLite
+      # - MEALCRAFT_JWT_SECRET=your-secret-here
+    volumes:
+      - ./data:/app/data
