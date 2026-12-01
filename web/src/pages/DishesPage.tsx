@@ -82,15 +82,17 @@ export function DishesPage({ onDishesChanged }: DishesPageProps) {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 md:space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-stone-900 tracking-tight">我的菜品库</h1>
-          <p className="text-sm text-stone-500 mt-0.5">
+          <h1 className="text-xl md:text-2xl font-bold text-stone-900 tracking-tight">我的菜品库</h1>
+          <p className="text-xs md:text-sm text-stone-500 mt-0.5">
             预先录入平时会做的拿手菜及食材调料用量，规划菜谱时自动调用并汇总采买清单
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+
+        {/* Desktop actions */}
+        <div className="hidden md:flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={handleSeedSamples}
@@ -120,8 +122,8 @@ export function DishesPage({ onDishesChanged }: DishesPageProps) {
         </div>
       )}
 
-      {/* Search & Category Filter */}
-      <div className="bg-white rounded-2xl border border-stone-200/80 p-4 space-y-3">
+      {/* Search & Horizontal-scroll Category Filter on mobile */}
+      <div className="bg-white rounded-2xl border border-stone-200/80 p-3.5 md:p-4 space-y-3">
         <div className="relative">
           <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -129,16 +131,16 @@ export function DishesPage({ onDishesChanged }: DishesPageProps) {
             placeholder="搜索菜名或食材（如：鸡蛋、番茄、排骨）..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 rounded-xl border border-stone-200 bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-sm"
+            className="w-full pl-10 pr-4 py-2.5 md:py-2 rounded-xl border border-stone-200 bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-sm"
           />
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-nowrap md:flex-wrap gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           {['全部', ...DISH_CATEGORIES].map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setCategory(cat)}
-              className={`px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+              className={`px-3.5 py-1.5 md:py-1 rounded-full text-xs font-medium shrink-0 transition cursor-pointer ${
                 category === cat
                   ? 'bg-stone-900 text-white'
                   : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
@@ -153,26 +155,26 @@ export function DishesPage({ onDishesChanged }: DishesPageProps) {
       {loading ? (
         <div className="text-center py-16 text-stone-400 text-sm">正在加载菜品库...</div>
       ) : filtered.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-dashed border-stone-300 p-12 text-center space-y-3">
+        <div className="bg-white rounded-2xl border border-dashed border-stone-300 p-10 md:p-12 text-center space-y-3">
           <UtensilsCrossed className="w-10 h-10 text-stone-300 mx-auto" />
           <div className="font-medium text-stone-700">
             {dishes.length === 0 ? '还没有录入任何菜品' : '没有匹配的菜品'}
           </div>
           <p className="text-sm text-stone-500 max-w-md mx-auto">
             {dishes.length === 0
-              ? '可以先点击「录入菜品」添加你的拿手菜，或「导入示例家常菜」快速体验一周菜谱规划与采买汇总。'
+              ? '点击下方「录入菜品」添加你的拿手菜，或「导入示例菜」快速体验一周菜谱规划与采买汇总。'
               : '试试清空搜索词或切换其他分类。'}
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 md:gap-4">
           {filtered.map((dish) => {
             const ingredients = dish.ingredients.filter((i) => i.kind === 'ingredient')
             const seasonings = dish.ingredients.filter((i) => i.kind === 'seasoning')
             return (
               <div
                 key={dish.id}
-                className="bg-white rounded-2xl border border-stone-200/80 p-5 flex flex-col justify-between hover:shadow-md hover:border-amber-200 transition"
+                className="bg-white rounded-2xl border border-stone-200/80 p-4 md:p-5 flex flex-col justify-between hover:shadow-md hover:border-amber-200 transition"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
@@ -200,7 +202,7 @@ export function DishesPage({ onDishesChanged }: DishesPageProps) {
                           setShowModal(true)
                         }}
                         title="编辑"
-                        className="p-1.5 rounded-lg text-stone-400 hover:text-amber-700 hover:bg-amber-50 cursor-pointer"
+                        className="p-2 md:p-1.5 rounded-xl md:rounded-lg text-stone-400 hover:text-amber-700 hover:bg-amber-50 cursor-pointer"
                       >
                         <Edit3 className="w-4 h-4" />
                       </button>
@@ -208,7 +210,7 @@ export function DishesPage({ onDishesChanged }: DishesPageProps) {
                         type="button"
                         onClick={() => handleDelete(dish)}
                         title="删除"
-                        className="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                        className="p-2 md:p-1.5 rounded-xl md:rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -258,6 +260,32 @@ export function DishesPage({ onDishesChanged }: DishesPageProps) {
           })}
         </div>
       )}
+
+      {/* Mobile Sticky Bottom Action Bar (above TabBar) */}
+      <div className="md:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-3 py-2 shadow-[0_-4px_14px_rgba(0,0,0,0.05)]">
+        <div className="max-w-lg mx-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleSeedSamples}
+            disabled={seeding}
+            className="h-11 px-3.5 rounded-xl text-xs font-medium bg-stone-100 text-stone-700 active:bg-stone-200 inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4 text-amber-600" />
+            {seeding ? '导入中...' : '导入示例菜'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(null)
+              setShowModal(true)
+            }}
+            className="flex-1 h-11 px-4 rounded-xl text-sm font-semibold bg-amber-600 text-white active:bg-amber-700 shadow-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-5 h-5" />
+            录入菜品
+          </button>
+        </div>
+      </div>
 
       {showModal && (
         <DishModal

@@ -63,16 +63,17 @@ export function PlannerPage({ dishCount, onGoToDishes }: PlannerPageProps) {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-stone-900 tracking-tight">菜谱规划</h1>
-          <p className="text-sm text-stone-500 mt-0.5">
+          <h1 className="text-xl md:text-2xl font-bold text-stone-900 tracking-tight">菜谱规划</h1>
+          <p className="text-xs md:text-sm text-stone-500 mt-0.5">
             按星期与餐次一键生成每周菜单，确认后自动统计采买所需的全部食材与调料
           </p>
         </div>
 
+        {/* Desktop primary CTA */}
         <button
           type="button"
           onClick={() => setShowCreate(true)}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-medium bg-amber-600 text-white hover:bg-amber-700 shadow-xs cursor-pointer shrink-0"
+          className="hidden md:inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-medium bg-amber-600 text-white hover:bg-amber-700 shadow-xs cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
           新建菜谱规划
@@ -88,7 +89,7 @@ export function PlannerPage({ dishCount, onGoToDishes }: PlannerPageProps) {
           <button
             type="button"
             onClick={onGoToDishes}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 shrink-0 cursor-pointer"
+            className="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 shrink-0 cursor-pointer"
           >
             去管理菜品库
           </button>
@@ -98,15 +99,15 @@ export function PlannerPage({ dishCount, onGoToDishes }: PlannerPageProps) {
       {loading ? (
         <div className="text-center py-16 text-stone-400 text-sm">正在加载菜谱规划...</div>
       ) : plans.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-dashed border-stone-300 p-12 text-center space-y-3">
+        <div className="bg-white rounded-2xl border border-dashed border-stone-300 p-10 md:p-12 text-center space-y-3">
           <CalendarDays className="w-10 h-10 text-stone-300 mx-auto" />
           <div className="font-medium text-stone-700">还没有创建过菜谱规划</div>
           <p className="text-sm text-stone-500 max-w-md mx-auto">
-            点击右上角「新建菜谱规划」，自由勾选周一到周日以及每一天的早/午/晚餐，系统会自动配菜并统计一次性采买清单。
+            点击下方「新建菜谱规划」，自由勾选周一到周日以及每一天的早/午/晚餐，系统会自动配菜并统计一次性采买清单。
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 md:gap-4">
           {plans.map((plan) => {
             const uniqueDays = Array.from(new Set(plan.slots.map((s) => s.day_of_week))).sort(
               (a, b) => a - b
@@ -116,12 +117,12 @@ export function PlannerPage({ dishCount, onGoToDishes }: PlannerPageProps) {
               <div
                 key={plan.id}
                 onClick={() => setSelectedPlanId(plan.id)}
-                className="bg-white rounded-2xl border border-stone-200/80 p-5 hover:shadow-md hover:border-amber-300 transition cursor-pointer flex flex-col justify-between gap-4"
+                className="bg-white rounded-2xl border border-stone-200/80 p-4 md:p-5 hover:shadow-md hover:border-amber-300 active:scale-[0.99] transition cursor-pointer flex flex-col justify-between gap-3.5"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-bold text-stone-900 text-base">{plan.title}</h3>
                         {plan.status === 'confirmed' ? (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
@@ -143,7 +144,7 @@ export function PlannerPage({ dishCount, onGoToDishes }: PlannerPageProps) {
                       type="button"
                       onClick={(e) => handleDelete(e, plan)}
                       title="删除"
-                      className="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                      className="p-2 rounded-xl text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -171,7 +172,9 @@ export function PlannerPage({ dishCount, onGoToDishes }: PlannerPageProps) {
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-stone-100 text-xs text-stone-500">
-                  <span>{plan.start_date ? `起始：${plan.start_date}` : `创建于 ${plan.created_at.slice(0, 10)}`}</span>
+                  <span>
+                    {plan.start_date ? `起始：${plan.start_date}` : `创建于 ${plan.created_at.slice(0, 10)}`}
+                  </span>
                   <span className="inline-flex items-center gap-0.5 font-medium text-amber-700">
                     查看菜单与采买清单 <ChevronRight className="w-3.5 h-3.5" />
                   </span>
@@ -181,6 +184,20 @@ export function PlannerPage({ dishCount, onGoToDishes }: PlannerPageProps) {
           })}
         </div>
       )}
+
+      {/* Mobile Sticky Bottom Action Bar (above TabBar) */}
+      <div className="md:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 px-4 py-2.5 bg-gradient-to-t from-[#faf8f5] via-[#faf8f5]/95 to-transparent pointer-events-none">
+        <div className="max-w-lg mx-auto pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => setShowCreate(true)}
+            className="w-full h-12 rounded-2xl bg-amber-600 hover:bg-amber-700 active:scale-[0.98] text-white font-semibold text-sm shadow-lg shadow-amber-600/25 flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <Plus className="w-5 h-5" />
+            新建菜谱规划
+          </button>
+        </div>
+      </div>
 
       {showCreate && (
         <PlanCreateModal

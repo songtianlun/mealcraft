@@ -43,39 +43,42 @@ export function Layout({ user, activeTab, onSelectTab, onLogout, children }: Lay
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-dvh flex flex-col">
+      {/* Top Header: compact on mobile, full nav on desktop */}
       <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-stone-200/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-6">
             <button
               type="button"
               onClick={() => onSelectTab('planner')}
               className="flex items-center gap-2.5 text-left group cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow-sm group-hover:bg-amber-700 transition">
-                <ChefHat className="w-5 h-5" />
+              <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow-sm group-hover:bg-amber-700 transition">
+                <ChefHat className="w-4 h-4 md:w-5 md:h-5" />
               </div>
               <div>
-                <div className="font-bold text-stone-900 leading-tight tracking-tight">MealCraft</div>
+                <div className="font-bold text-stone-900 text-sm md:text-base leading-tight tracking-tight">
+                  MealCraft
+                </div>
                 <div className="text-[11px] text-stone-500 hidden sm:block">日常菜谱与采买规划</div>
               </div>
             </button>
 
             <nav className="hidden md:flex items-center gap-1">
-              <NavButton
+              <DesktopNavButton
                 active={activeTab === 'planner'}
                 onClick={() => onSelectTab('planner')}
                 icon={<CalendarDays className="w-4 h-4" />}
                 label="菜谱规划"
               />
-              <NavButton
+              <DesktopNavButton
                 active={activeTab === 'dishes'}
                 onClick={() => onSelectTab('dishes')}
                 icon={<ChefHat className="w-4 h-4" />}
                 label="我的菜品库"
               />
               {user.role === 'admin' && (
-                <NavButton
+                <DesktopNavButton
                   active={activeTab === 'admin'}
                   onClick={() => onSelectTab('admin')}
                   icon={<ShieldCheck className="w-4 h-4" />}
@@ -85,12 +88,14 @@ export function Layout({ user, activeTab, onSelectTab, onLogout, children }: Lay
             </nav>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="hidden sm:flex items-center gap-2 text-sm text-stone-600 bg-stone-100/80 px-3 py-1.5 rounded-full">
-              <span className="font-medium text-stone-800">{user.display_name || user.username}</span>
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="flex items-center gap-1.5 text-xs sm:text-sm text-stone-600 bg-stone-100/80 px-2.5 sm:px-3 py-1.5 rounded-full max-w-[140px] sm:max-w-none">
+              <span className="font-medium text-stone-800 truncate">
+                {user.display_name || user.username}
+              </span>
               {user.role === 'admin' && (
-                <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
-                  管理员
+                <span className="text-[10px] sm:text-[11px] font-medium px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 shrink-0">
+                  管理
                 </span>
               )}
             </div>
@@ -98,7 +103,7 @@ export function Layout({ user, activeTab, onSelectTab, onLogout, children }: Lay
               type="button"
               onClick={() => setShowPwdModal(true)}
               title="修改密码"
-              className="p-2 rounded-lg text-stone-500 hover:text-stone-800 hover:bg-stone-100 transition cursor-pointer"
+              className="p-2.5 md:p-2 rounded-xl text-stone-500 hover:text-stone-800 hover:bg-stone-100 active:bg-stone-200 transition cursor-pointer"
             >
               <KeyRound className="w-4 h-4" />
             </button>
@@ -106,52 +111,63 @@ export function Layout({ user, activeTab, onSelectTab, onLogout, children }: Lay
               type="button"
               onClick={onLogout}
               title="退出登录"
-              className="p-2 rounded-lg text-stone-500 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+              className="p-2.5 md:p-2 rounded-xl text-stone-500 hover:text-red-600 hover:bg-red-50 active:bg-red-100 transition cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>
+      </header>
 
-        {/* Mobile nav bar */}
-        <div className="md:hidden border-t border-stone-100 px-3 py-1.5 flex items-center justify-around bg-white">
-          <NavButton
+      {/* Main Content: extra bottom space on mobile for sticky action bar + bottom tab bar */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-40 md:py-6">
+        {children}
+      </main>
+
+      {/* Mobile Bottom Tab Bar */}
+      <nav
+        aria-label="主导航"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200/90 shadow-[0_-4px_16px_rgba(0,0,0,0.04)] pb-[env(safe-area-inset-bottom)]"
+      >
+        <div
+          className={`grid ${
+            user.role === 'admin' ? 'grid-cols-3' : 'grid-cols-2'
+          } h-16 max-w-lg mx-auto px-2`}
+        >
+          <MobileTabButton
             active={activeTab === 'planner'}
             onClick={() => onSelectTab('planner')}
-            icon={<CalendarDays className="w-4 h-4" />}
+            icon={<CalendarDays className="w-5 h-5" />}
             label="菜谱规划"
-            compact
           />
-          <NavButton
+          <MobileTabButton
             active={activeTab === 'dishes'}
             onClick={() => onSelectTab('dishes')}
-            icon={<ChefHat className="w-4 h-4" />}
+            icon={<ChefHat className="w-5 h-5" />}
             label="菜品库"
-            compact
           />
           {user.role === 'admin' && (
-            <NavButton
+            <MobileTabButton
               active={activeTab === 'admin'}
               onClick={() => onSelectTab('admin')}
-              icon={<ShieldCheck className="w-4 h-4" />}
-              label="管理"
-              compact
+              icon={<ShieldCheck className="w-5 h-5" />}
+              label="系统管理"
             />
           )}
         </div>
-      </header>
+      </nav>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6">{children}</main>
-
+      {/* Password Modal: Bottom Sheet on mobile, centered on desktop */}
       {showPwdModal && (
-        <div className="fixed inset-0 z-50 bg-stone-900/40 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl border border-stone-200 w-full max-w-sm p-6">
+        <div className="fixed inset-0 z-50 bg-stone-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-stone-200 w-full sm:max-w-sm p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-6">
+            <div className="w-10 h-1 rounded-full bg-stone-300 mx-auto mb-4 sm:hidden" />
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-stone-900">修改密码</h3>
               <button
                 type="button"
                 onClick={() => setShowPwdModal(false)}
-                className="p-1 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer"
+                className="p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -164,7 +180,7 @@ export function Layout({ user, activeTab, onSelectTab, onLogout, children }: Lay
                   required
                   value={oldPwd}
                   onChange={(e) => setOldPwd(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
                 />
               </div>
               <div>
@@ -175,23 +191,23 @@ export function Layout({ user, activeTab, onSelectTab, onLogout, children }: Lay
                   minLength={6}
                   value={newPwd}
                   onChange={(e) => setNewPwd(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
                 />
               </div>
               {pwdErr && <p className="text-sm text-red-600">{pwdErr}</p>}
               {pwdMsg && <p className="text-sm text-emerald-700">{pwdMsg}</p>}
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowPwdModal(false)}
-                  className="px-4 py-2 rounded-lg text-sm font-medium text-stone-600 hover:bg-stone-100 cursor-pointer"
+                  className="px-4 py-2.5 sm:py-2 rounded-xl text-sm font-medium text-stone-600 bg-stone-100 sm:bg-transparent hover:bg-stone-200 sm:hover:bg-stone-100 cursor-pointer"
                 >
                   取消
                 </button>
                 <button
                   type="submit"
                   disabled={savingPwd}
-                  className="px-4 py-2 rounded-lg text-sm font-medium bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2.5 sm:py-2 rounded-xl text-sm font-medium bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 cursor-pointer"
                 >
                   {savingPwd ? '保存中...' : '确认修改'}
                 </button>
@@ -204,26 +220,22 @@ export function Layout({ user, activeTab, onSelectTab, onLogout, children }: Lay
   )
 }
 
-function NavButton({
+function DesktopNavButton({
   active,
   onClick,
   icon,
   label,
-  compact,
 }: {
   active: boolean
   onClick: () => void
   icon: ReactNode
   label: string
-  compact?: boolean
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 rounded-lg font-medium transition cursor-pointer ${
-        compact ? 'px-3 py-1.5 text-xs' : 'px-3.5 py-2 text-sm'
-      } ${
+      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${
         active
           ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200/80'
           : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
@@ -231,6 +243,37 @@ function NavButton({
     >
       {icon}
       <span>{label}</span>
+    </button>
+  )
+}
+
+function MobileTabButton({
+  active,
+  onClick,
+  icon,
+  label,
+}: {
+  active: boolean
+  onClick: () => void
+  icon: ReactNode
+  label: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex flex-col items-center justify-center gap-1 rounded-xl my-1 transition active:scale-95 cursor-pointer ${
+        active ? 'text-amber-700 font-semibold' : 'text-stone-500 font-medium'
+      }`}
+    >
+      <div
+        className={`px-4 py-1 rounded-full transition ${
+          active ? 'bg-amber-100/90 text-amber-700' : 'text-stone-500'
+        }`}
+      >
+        {icon}
+      </div>
+      <span className="text-[11px] leading-none">{label}</span>
     </button>
   )
 }

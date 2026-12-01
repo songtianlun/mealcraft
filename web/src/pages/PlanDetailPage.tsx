@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Check,
@@ -39,6 +39,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
   const [copied, setCopied] = useState(false)
   const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({})
   const [error, setError] = useState('')
+  const shoppingRef = useRef<HTMLElement | null>(null)
 
   async function load() {
     setLoading(true)
@@ -182,7 +183,6 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
   async function handleToggleGrocery(item: GroceryItem) {
     if (!plan) return
     const nextChecked = !item.checked
-    // Optimistic UI update
     setPlan({
       ...plan,
       groceries: (plan.groceries || []).map((g) =>
@@ -197,6 +197,10 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
     if (!window.confirm(`确定删除菜谱规划「${plan.title}」吗？`)) return
     await api.deletePlan(plan.id)
     onDeleted()
+  }
+
+  function scrollToShopping() {
+    shoppingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   function handleCopyShoppingList() {
@@ -248,36 +252,45 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
   const isDraft = plan.status === 'draft'
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 md:space-y-6">
       {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white rounded-2xl border border-stone-200/80 p-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 bg-white rounded-2xl border border-stone-200/80 p-4 md:p-5">
         <div className="space-y-1">
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-1 text-xs font-medium text-stone-500 hover:text-amber-700 cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" /> 返回规划列表
-          </button>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl sm:text-2xl font-bold text-stone-900">{plan.title}</h1>
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-1 text-xs font-medium text-stone-500 hover:text-amber-700 py-1 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> 返回规划列表
+            </button>
+            <button
+              type="button"
+              onClick={handleDeletePlan}
+              title="删除该规划"
+              className="md:hidden p-2 rounded-xl text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-lg sm:text-2xl font-bold text-stone-900">{plan.title}</h1>
             <span
               className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
-                isDraft
-                  ? 'bg-amber-100 text-amber-800'
-                  : 'bg-emerald-100 text-emerald-800'
+                isDraft ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
               }`}
             >
               {isDraft ? '草稿 · 可调整菜品' : '已确认菜谱'}
             </span>
           </div>
           <p className="text-xs text-stone-500">
-            {plan.start_date ? `起始日期：${plan.start_date} · ` : ''}
+            {plan.start_date ? `起始：${plan.start_date} · ` : ''}
             共 {groupedByDay.length} 天 · {plan.items.length} 道菜 · {groceries.length} 项食材调料
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Desktop Actions */}
+        <div className="hidden md:flex flex-wrap items-center gap-2">
           {isDraft ? (
             <>
               <button
@@ -323,18 +336,18 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
 
       {/* Section 1: Daily Meal Cards */}
       <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-stone-900">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base md:text-lg font-semibold text-stone-900">
             {isDraft ? '菜品预览与调整' : '每日菜谱安排'}
           </h2>
           {isDraft && (
-            <span className="text-xs text-stone-500">
-              可随时「换一换」或下拉替换任意菜品，满意后点击上方「确认菜谱」
+            <span className="hidden sm:inline text-xs text-stone-500">
+              可随时「换一换」或下拉替换任意菜品，满意后点击「确认菜谱」
             </span>
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 md:gap-4">
           {groupedByDay.map(({ day, meals }) => (
             <div
               key={day}
@@ -349,18 +362,18 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
 
               <div className="divide-y divide-stone-100">
                 {meals.map(({ meal, items }) => (
-                  <div key={meal} className="p-4 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800">
+                  <div key={meal} className="p-3.5 md:p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800">
                         {MEAL_LABELS[meal]}
                       </span>
                       {isDraft && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             disabled={busy}
                             onClick={() => handleRegenerateSlot(day, meal)}
-                            className="inline-flex items-center gap-1 text-xs text-stone-500 hover:text-amber-700 cursor-pointer"
+                            className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-stone-100 text-stone-600 active:bg-stone-200 hover:text-amber-700 cursor-pointer"
                           >
                             <RefreshCw className="w-3.5 h-3.5" /> 换一换
                           </button>
@@ -368,7 +381,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
                             type="button"
                             disabled={busy || dishes.length === 0}
                             onClick={() => handleAddDishToSlot(day, meal)}
-                            className="inline-flex items-center gap-0.5 text-xs text-amber-700 hover:text-amber-800 cursor-pointer"
+                            className="inline-flex items-center gap-0.5 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 active:bg-amber-100 cursor-pointer"
                           >
                             <Plus className="w-3.5 h-3.5" /> 加菜
                           </button>
@@ -379,16 +392,19 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
                     <div className="space-y-2">
                       {items.map((item) => (
                         <div
-                          key={item.id ?? `${item.day_of_week}-${item.meal_type}-${item.dish_id}-${item.position}`}
-                          className="rounded-xl bg-stone-50/80 border border-stone-200/60 px-3 py-2.5"
+                          key={
+                            item.id ??
+                            `${item.day_of_week}-${item.meal_type}-${item.dish_id}-${item.position}`
+                          }
+                          className="rounded-xl bg-stone-50/80 border border-stone-200/60 p-2.5 md:px-3 md:py-2.5"
                         >
                           {isDraft ? (
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                               <select
                                 value={item.dish_id}
                                 disabled={busy}
                                 onChange={(e) => handleSwapDish(item, Number(e.target.value))}
-                                className="flex-1 text-sm font-medium text-stone-800 bg-white border border-stone-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-500"
+                                className="w-full sm:flex-1 h-10 sm:h-9 text-sm font-medium text-stone-800 bg-white border border-stone-200 rounded-xl sm:rounded-lg px-3 sm:px-2.5 focus:outline-none focus:border-amber-500"
                               >
                                 {dishes.map((d) => (
                                   <option key={d.id} value={d.id}>
@@ -396,27 +412,29 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
                                   </option>
                                 ))}
                               </select>
-                              <select
-                                value={item.servings}
-                                disabled={busy}
-                                onChange={(e) => handleChangeServings(item, Number(e.target.value))}
-                                title="份数倍率"
-                                className="w-20 text-xs bg-white border border-stone-200 rounded-lg px-2 py-1.5 text-stone-700"
-                              >
-                                {[0.5, 1, 1.5, 2, 3].map((sv) => (
-                                  <option key={sv} value={sv}>
-                                    {sv} 份
-                                  </option>
-                                ))}
-                              </select>
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => handleRemoveItem(item)}
-                                className="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
+                              <div className="flex items-center justify-between sm:justify-end gap-2">
+                                <select
+                                  value={item.servings}
+                                  disabled={busy}
+                                  onChange={(e) => handleChangeServings(item, Number(e.target.value))}
+                                  title="份数倍率"
+                                  className="h-9 sm:w-20 flex-1 sm:flex-none text-xs bg-white border border-stone-200 rounded-xl sm:rounded-lg px-2.5 text-stone-700"
+                                >
+                                  {[0.5, 1, 1.5, 2, 3].map((sv) => (
+                                    <option key={sv} value={sv}>
+                                      {sv} 份
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => handleRemoveItem(item)}
+                                  className="h-9 px-2.5 sm:px-1.5 rounded-xl sm:rounded-lg text-stone-400 hover:text-red-600 bg-white sm:bg-transparent border border-stone-200 sm:border-0 hover:bg-red-50 flex items-center justify-center cursor-pointer"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
                             </div>
                           ) : (
                             <div className="space-y-1.5">
@@ -424,7 +442,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
                                 <span className="font-semibold text-stone-900 text-sm">
                                   {item.dish_name}
                                 </span>
-                                <div className="flex items-center gap-1.5">
+                                <div className="flex items-center gap-1.5 shrink-0">
                                   <span className="text-[11px] px-2 py-0.5 rounded bg-white border border-stone-200 text-stone-600">
                                     {item.category}
                                   </span>
@@ -438,7 +456,10 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
                               {item.ingredients && item.ingredients.length > 0 && (
                                 <div className="text-xs text-stone-500 leading-relaxed">
                                   {item.ingredients
-                                    .map((ing) => `${ing.name} ${formatQty(ing.quantity * item.servings, ing.unit)}`)
+                                    .map(
+                                      (ing) =>
+                                        `${ing.name} ${formatQty(ing.quantity * item.servings, ing.unit)}`
+                                    )
                                     .join(' · ')}
                                 </div>
                               )}
@@ -459,16 +480,19 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
       </section>
 
       {/* Section 2: Aggregated Grocery & Seasoning Shopping List */}
-      <section className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden shadow-xs">
-        <div className="p-5 border-b border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section
+        ref={shoppingRef}
+        className="scroll-mt-16 bg-white rounded-2xl border border-stone-200/80 overflow-hidden shadow-xs"
+      >
+        <div className="p-4 md:p-5 border-b border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
               <ShoppingBasket className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-stone-900">一次性采买食材汇总</h2>
+              <h2 className="text-base md:text-lg font-bold text-stone-900">一次性采买食材汇总</h2>
               <p className="text-xs text-stone-500">
-                已自动合并本次规划所有菜品的食材与调料用量 · 已备齐 {checkedCount} / {groceries.length} 项
+                已合并全部菜品用量 · 已备齐 {checkedCount} / {groceries.length} 项
               </p>
             </div>
           </div>
@@ -477,7 +501,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
             type="button"
             onClick={handleCopyShoppingList}
             disabled={groceries.length === 0}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-stone-900 text-white hover:bg-stone-800 disabled:opacity-40 cursor-pointer shrink-0"
+            className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-stone-900 text-white hover:bg-stone-800 disabled:opacity-40 cursor-pointer shrink-0"
           >
             {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
             {copied ? '已复制清单' : '复制采买清单'}
@@ -499,7 +523,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
             当前菜谱中的菜品暂未录入食材信息
           </div>
         ) : (
-          <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="p-4 md:p-5 grid grid-cols-1 lg:grid-cols-2 gap-5 md:gap-6">
             <GroceryGroup
               title="食材清单"
               badge="主副食材"
@@ -521,6 +545,71 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
           </div>
         )}
       </section>
+
+      {/* Mobile Sticky Bottom Action Bar (above Bottom TabBar) */}
+      <div className="md:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-3 py-2 shadow-[0_-4px_14px_rgba(0,0,0,0.05)]">
+        <div className="max-w-lg mx-auto flex items-center gap-2">
+          {isDraft ? (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleRegenerateAll}
+                className="h-11 px-3 rounded-xl text-xs font-medium bg-stone-100 text-stone-700 active:bg-stone-200 disabled:opacity-50 inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <RefreshCw className={`w-4 h-4 ${busy ? 'animate-spin' : ''}`} />
+                重新随机
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleConfirm}
+                className="flex-1 h-11 px-4 rounded-xl text-sm font-semibold bg-emerald-600 text-white active:bg-emerald-700 shadow-sm disabled:opacity-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                确认菜谱
+              </button>
+              <button
+                type="button"
+                onClick={scrollToShopping}
+                className="h-11 px-3 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 active:bg-amber-100 inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer"
+              >
+                <ShoppingBasket className="w-4 h-4" />
+                清单
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleReopen}
+                className="h-11 px-3.5 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200 active:bg-amber-100 inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <Edit3 className="w-4 h-4" />
+                调整菜品
+              </button>
+              <button
+                type="button"
+                onClick={scrollToShopping}
+                className="h-11 px-3 rounded-xl text-xs font-medium bg-stone-100 text-stone-700 active:bg-stone-200 inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer"
+              >
+                <ShoppingBasket className="w-4 h-4 text-emerald-600" />
+                {checkedCount}/{groceries.length}
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyShoppingList}
+                disabled={groceries.length === 0}
+                className="flex-1 h-11 px-4 rounded-xl text-sm font-semibold bg-stone-900 text-white active:bg-stone-800 disabled:opacity-40 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                {copied ? '已复制' : '复制采买清单'}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
@@ -562,23 +651,23 @@ function GroceryGroup({
             const qtyText = item.totals.map((t) => formatQty(t.quantity, t.unit)).join(' + ')
             return (
               <div key={item.key} className={item.checked ? 'bg-stone-50/70' : 'bg-white'}>
-                <div className="px-3.5 py-2.5 flex items-center gap-3">
+                <div className="px-3.5 py-3 md:py-2.5 flex items-center gap-3 min-h-[48px]">
                   <button
                     type="button"
                     onClick={() => onToggleCheck(item)}
-                    className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition cursor-pointer ${
+                    className={`w-6 h-6 md:w-5 md:h-5 rounded-lg md:rounded-md border flex items-center justify-center shrink-0 transition cursor-pointer ${
                       item.checked
                         ? 'bg-emerald-600 border-emerald-600 text-white'
                         : 'border-stone-300 hover:border-amber-500 bg-white'
                     }`}
                   >
-                    {item.checked && <Check className="w-3.5 h-3.5" />}
+                    {item.checked && <Check className="w-4 h-4 md:w-3.5 md:h-3.5" />}
                   </button>
 
                   <button
                     type="button"
                     onClick={() => onToggleCheck(item)}
-                    className={`flex-1 text-left text-sm font-medium cursor-pointer ${
+                    className={`flex-1 text-left text-sm font-medium py-0.5 cursor-pointer ${
                       item.checked ? 'line-through text-stone-400' : 'text-stone-800'
                     }`}
                   >
@@ -597,14 +686,14 @@ function GroceryGroup({
                     type="button"
                     onClick={() => onToggleExpand(item.key)}
                     title="查看来源菜品"
-                    className="p-1 rounded text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer"
+                    className="p-2 md:p-1 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer"
                   >
                     {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                   </button>
                 </div>
 
                 {expanded && (
-                  <div className="px-11 pb-3 space-y-1">
+                  <div className="px-12 pb-3 space-y-1">
                     {item.sources.map((src, i) => (
                       <div key={i} className="text-xs text-stone-500 flex items-center justify-between">
                         <span>
