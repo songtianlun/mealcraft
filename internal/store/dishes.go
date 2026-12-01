@@ -145,6 +145,9 @@ func (s *Store) CreateDish(userID, spaceID int64, input model.Dish) (model.Dish,
 			return model.Dish{}, err
 		}
 		ing.ID, _ = ingRes.LastInsertId()
+		if err := ensureUnitTx(tx, d.SpaceID, ing.Unit); err != nil {
+			return model.Dish{}, err
+		}
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -201,6 +204,9 @@ func (s *Store) UpdateDish(spaceID, dishID int64, input model.Dish) (model.Dish,
 			return model.Dish{}, err
 		}
 		ing.ID, _ = ingRes.LastInsertId()
+		if err := ensureUnitTx(tx, spaceID, ing.Unit); err != nil {
+			return model.Dish{}, err
+		}
 	}
 
 	if err := tx.Commit(); err != nil {

@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Plus, Trash2, X } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Check, Plus, Trash2, X } from 'lucide-react'
 import {
   ALL_MEALS,
   COMMON_UNITS,
@@ -10,13 +10,20 @@ import {
   type IngredientKind,
   type IngredientSuggestion,
   type MealType,
+  type UnitOption,
 } from '../types'
+
+const ADD_CUSTOM_UNIT_VALUE = '__add_custom_unit__'
 
 interface DishModalProps {
   initial?: Dish | null
   suggestions: IngredientSuggestion[]
+  units: UnitOption[]
+  onCreateUnit: (name: string) => Promise<UnitOption>
   onClose: () => void
-  onSave: (payload: Omit<Dish, 'id' | 'user_id' | 'created_at' | 'updated_at'>) => Promise<void>
+  onSave: (
+    payload: Omit<Dish, 'id' | 'user_id' | 'space_id' | 'created_at' | 'updated_at'>
+  ) => Promise<void>
 }
 
 interface IngredientRow {
@@ -27,7 +34,14 @@ interface IngredientRow {
   note: string
 }
 
-export function DishModal({ initial, suggestions, onClose, onSave }: DishModalProps) {
+export function DishModal({
+  initial,
+  suggestions,
+  units,
+  onCreateUnit,
+  onClose,
+  onSave,
+}: DishModalProps) {
   const [name, setName] = useState(initial?.name ?? '')
   const [category, setCategory] = useState(initial?.category ?? '半荤半素')
   const [mealTypes, setMealTypes] = useState<MealType[]>(
@@ -52,6 +66,20 @@ export function DishModal({ initial, suggestions, onClose, onSave }: DishModalPr
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
+  // Inline custom unit creation state
+  const [addingUnitForRow, setAddingUnitForRow] = useState<number | null>(null)
+  const [customUnitName, setCustomUnitName] = useState('')
+  const [addingUnitBusy, setAddingUnitBusy] = useState(false)
+
+  const unitNames = useMemo(() => {
+    const base = units.length > 0 ? units.map((u) => u.name) : COMMON_UNITS
+    const set = new Set<string>(base)
+    for (const r of rows) {
+      if (r.unit.trim()) set.add(r.unit.trim())
+    }
+    return Array.from(set)
+  }, [units, rows])
+
   function toggleMeal(m: MealType) {
     setMealTypes((prev) =>
       prev.includes(m) ? (prev.length > 1 ? prev.filter((x) => x !== m) : prev) : [...prev, m]
@@ -67,12 +95,44 @@ export function DishModal({ initial, suggestions, onClose, onSave }: DishModalPr
           const match = suggestions.find((s) => s.name === patch.name)
           if (match) {
             next.kind = match.kind
-            if (!r.quantity) next.unit = match.unit
+            if (!r.quantity && match.unit) next.unit = match.unit
           }
         }
         return next
       })
     )
+  }
+
+  function handleUnitSelect(idx: number, value: string) {
+    if (value === ADD_CUSTOM_UNIT_VALUE) {
+      setAddingUnitForRow(idx)
+      setCustomUnitName('')
+      setError('')
+      return
+    }
+    updateRow(idx, { unit: value })
+  }
+
+  async function handleConfirmAddUnit() {
+    const trimmed = customUnitName.trim()
+    if (!trimmed) {
+      setError('请输入新单位名称')
+      return
+    }
+    setAddingUnitBusy(true)
+    setError('')
+    try {
+      const created = await onCreateUnit(trimmed)
+      if (addingUnitForRow !== null) {
+        updateRow(addingUnitForRow, { unit: created.name })
+      }
+      setAddingUnitForRow(null)
+      setCustomUnitName('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '新增单位失败')
+    } finally {
+      setAddingUnitBusy(false)
+    }
   }
 
   function addRow(kind: IngredientKind) {
@@ -83,6 +143,10 @@ export function DishModal({ initial, suggestions, onClose, onSave }: DishModalPr
   }
 
   function removeRow(idx: number) {
+    if (addingUnitForRow === idx) {
+      setAddingUnitForRow(null)
+      setCustomUnitName('')
+    }
     setRows((prev) => prev.filter((_, i) => i !== idx))
   }
 
@@ -222,59 +286,103 @@ export function DishModal({ initial, suggestions, onClose, onSave }: DishModalPr
                 <option key={`${s.kind}:${s.name}`} value={s.name} />
               ))}
             </datalist>
-            <datalist id="unit-suggestions">
-              {COMMON_UNITS.map((u) => (
-                <option key={u} value={u} />
-              ))}
-            </datalist>
 
             <div className="space-y-2.5">
               {rows.map((row, idx) => (
                 <div
                   key={idx}
-                  className="grid grid-cols-12 gap-2 items-center bg-stone-50/80 p-2.5 rounded-xl border border-stone-200/70"
+                  className="bg-stone-50/80 p-2.5 rounded-xl border border-stone-200/70 space-y-2"
                 >
-                  <select
-                    value={row.kind}
-                    onChange={(e) => updateRow(idx, { kind: e.target.value as IngredientKind })}
-                    className="col-span-4 sm:col-span-2 h-10 sm:h-9 px-2 text-xs rounded-lg border border-stone-300 bg-white"
-                  >
-                    <option value="ingredient">食材</option>
-                    <option value="seasoning">调料</option>
-                  </select>
-                  <input
-                    type="text"
-                    list="ingredient-suggestions"
-                    placeholder="名称（如番茄、生抽）"
-                    value={row.name}
-                    onChange={(e) => updateRow(idx, { name: e.target.value })}
-                    className="col-span-8 sm:col-span-4 h-10 sm:h-9 px-2.5 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
-                  />
-                  <input
-                    type="number"
-                    step="any"
-                    min="0"
-                    placeholder="用量"
-                    value={row.quantity}
-                    onChange={(e) => updateRow(idx, { quantity: e.target.value })}
-                    className="col-span-5 sm:col-span-2 h-10 sm:h-9 px-2.5 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
-                  />
-                  <input
-                    type="text"
-                    list="unit-suggestions"
-                    placeholder="单位"
-                    value={row.unit}
-                    onChange={(e) => updateRow(idx, { unit: e.target.value })}
-                    className="col-span-5 sm:col-span-3 h-10 sm:h-9 px-2.5 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => removeRow(idx)}
-                    title="移除"
-                    className="col-span-2 sm:col-span-1 h-10 sm:h-9 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="grid grid-cols-12 gap-2 items-center">
+                    <select
+                      value={row.kind}
+                      onChange={(e) => updateRow(idx, { kind: e.target.value as IngredientKind })}
+                      className="col-span-4 sm:col-span-2 h-10 sm:h-9 px-2 text-xs rounded-lg border border-stone-300 bg-white"
+                    >
+                      <option value="ingredient">食材</option>
+                      <option value="seasoning">调料</option>
+                    </select>
+                    <input
+                      type="text"
+                      list="ingredient-suggestions"
+                      placeholder="名称（如番茄、生抽）"
+                      value={row.name}
+                      onChange={(e) => updateRow(idx, { name: e.target.value })}
+                      className="col-span-8 sm:col-span-4 h-10 sm:h-9 px-2.5 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                    />
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      placeholder="用量"
+                      value={row.quantity}
+                      onChange={(e) => updateRow(idx, { quantity: e.target.value })}
+                      className="col-span-5 sm:col-span-2 h-10 sm:h-9 px-2.5 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                    />
+                    <select
+                      value={row.unit || '适量'}
+                      onChange={(e) => handleUnitSelect(idx, e.target.value)}
+                      aria-label="选择单位"
+                      className="col-span-5 sm:col-span-3 h-10 sm:h-9 px-2.5 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                    >
+                      {unitNames.map((u) => (
+                        <option key={u} value={u}>
+                          {u}
+                        </option>
+                      ))}
+                      <option value={ADD_CUSTOM_UNIT_VALUE}>+ 新增单位...</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => removeRow(idx)}
+                      title="移除"
+                      className="col-span-2 sm:col-span-1 h-10 sm:h-9 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Inline custom unit creator for this row */}
+                  {addingUnitForRow === idx && (
+                    <div className="flex items-center gap-2 pt-1.5 border-t border-stone-200/70">
+                      <input
+                        type="text"
+                        autoFocus
+                        maxLength={20}
+                        placeholder="输入新单位（如：颗、袋、两、小碗）"
+                        value={customUnitName}
+                        onChange={(e) => setCustomUnitName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            void handleConfirmAddUnit()
+                          } else if (e.key === 'Escape') {
+                            setAddingUnitForRow(null)
+                          }
+                        }}
+                        className="flex-1 h-9 px-3 text-sm rounded-lg border border-amber-400 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                      />
+                      <button
+                        type="button"
+                        disabled={addingUnitBusy}
+                        onClick={() => void handleConfirmAddUnit()}
+                        className="h-9 px-3 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 disabled:opacity-50 inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        {addingUnitBusy ? '保存中' : '添加'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddingUnitForRow(null)
+                          setCustomUnitName('')
+                        }}
+                        className="h-9 px-2.5 rounded-lg bg-stone-200/80 text-stone-600 text-xs font-medium hover:bg-stone-300/80 shrink-0 cursor-pointer"
+                      >
+                        取消
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
               {rows.length === 0 && (

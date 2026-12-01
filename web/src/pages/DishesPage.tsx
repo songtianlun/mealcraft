@@ -10,6 +10,7 @@ import {
   type Dish,
   type IngredientSuggestion,
   type Space,
+  type UnitOption,
 } from '../types'
 
 interface DishesPageProps {
@@ -20,6 +21,7 @@ interface DishesPageProps {
 export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
   const [dishes, setDishes] = useState<Dish[]>([])
   const [suggestions, setSuggestions] = useState<IngredientSuggestion[]>([])
+  const [units, setUnits] = useState<UnitOption[]>([])
   const [loading, setLoading] = useState(true)
   const [seeding, setSeeding] = useState(false)
   const [query, setQuery] = useState('')
@@ -33,12 +35,24 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
   async function load() {
     setLoading(true)
     try {
-      const [dRes, sRes] = await Promise.all([api.listDishes(), api.ingredientSuggestions()])
+      const [dRes, sRes, uRes] = await Promise.all([
+        api.listDishes(),
+        api.ingredientSuggestions(),
+        api.listUnits(),
+      ])
       setDishes(dRes.dishes || [])
       setSuggestions(sRes.suggestions || [])
+      setUnits(uRes.units || [])
     } finally {
       setLoading(false)
     }
+  }
+
+  async function handleCreateUnit(name: string): Promise<UnitOption> {
+    const res = await api.createUnit(name)
+    const uRes = await api.listUnits()
+    setUnits(uRes.units || [])
+    return res.unit
   }
 
   useEffect(() => {
@@ -315,6 +329,8 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
         <DishModal
           initial={editing}
           suggestions={suggestions}
+          units={units}
+          onCreateUnit={handleCreateUnit}
           onClose={() => {
             setShowModal(false)
             setEditing(null)

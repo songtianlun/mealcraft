@@ -116,6 +116,13 @@ export interface IngredientSuggestion {
   unit: string
 }
 
+export interface UnitOption {
+  id: number
+  space_id: number
+  name: string
+  builtin: boolean
+}
+
 export interface SlotConfig {
   day_of_week: number // 1=Mon ... 7=Sun
   meal_type: MealType

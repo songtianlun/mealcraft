@@ -201,6 +201,17 @@ CREATE TABLE IF NOT EXISTS plan_grocery_checks (
 	checked INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY (plan_id, item_key)
 );
+
+CREATE TABLE IF NOT EXISTS units (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	space_id INTEGER NOT NULL DEFAULT 0,
+	name TEXT NOT NULL,
+	sort_order INTEGER NOT NULL DEFAULT 100,
+	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	UNIQUE(space_id, name COLLATE NOCASE)
+);
+
+CREATE INDEX IF NOT EXISTS idx_units_space_id ON units(space_id);
 `
 	if _, err := s.db.Exec(schema); err != nil {
 		return err
@@ -234,7 +245,10 @@ CREATE TABLE IF NOT EXISTS plan_grocery_checks (
 		}
 	}
 
-	return s.ensureSpacesBackfill()
+	if err := s.ensureSpacesBackfill(); err != nil {
+		return err
+	}
+	return s.ensureUnitsBackfill()
 }
 
 func (s *Store) ensureColumn(table, col, colDef string) error {

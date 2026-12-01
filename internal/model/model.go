@@ -182,6 +182,14 @@ type IngredientSuggestion struct {
 	Unit string `json:"unit"`
 }
 
+// Unit represents a selectable ingredient/seasoning measurement unit.
+type Unit struct {
+	ID      int64  `json:"id"`
+	SpaceID int64  `json:"space_id"`
+	Name    string `json:"name"`
+	Builtin bool   `json:"builtin"`
+}
+
 // SlotConfig defines one requested day + meal slot when creating/generating a plan.
 type SlotConfig struct {
 	DayOfWeek int    `json:"day_of_week"` // 1=Mon ... 7=Sun

@@ -236,11 +236,14 @@ func (s *Store) DeleteSpace(actor model.User, spaceID int64) error {
 	if _, err := tx.Exec(`UPDATE users SET last_space_id = NULL WHERE last_space_id = ?`, spaceID); err != nil {
 		return err
 	}
-	// Delete dishes & meal plans belonging to this space.
+	// Delete dishes, units & meal plans belonging to this space.
 	if _, err := tx.Exec(`DELETE FROM meal_plans WHERE space_id = ?`, spaceID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM dishes WHERE space_id = ?`, spaceID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM units WHERE space_id = ?`, spaceID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM spaces WHERE id = ?`, spaceID); err != nil {

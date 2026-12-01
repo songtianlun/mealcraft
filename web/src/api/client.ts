@@ -11,6 +11,7 @@ import type {
   SpaceInvitation,
   SpaceMember,
   SystemSettings,
+  UnitOption,
   User,
   UserRole,
   UserSummary,
@@ -192,6 +193,16 @@ export const api = {
     request<{ ok: boolean }>(`/api/admin/invites/${id}/revoke`, { method: 'POST' }),
   adminDeleteInvite: (id: number) =>
     request<{ ok: boolean }>(`/api/admin/invites/${id}`, { method: 'DELETE' }),
+
+  // Units
+  listUnits: () => request<{ units: UnitOption[] }>('/api/units'),
+  createUnit: (name: string) =>
+    request<{ unit: UnitOption; created: boolean }>('/api/units', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+  deleteUnit: (id: number) =>
+    request<{ ok: boolean }>(`/api/units/${id}`, { method: 'DELETE' }),
 
   // Dishes
   listDishes: () => request<{ dishes: Dish[] }>('/api/dishes'),

@@ -86,6 +86,11 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/admin/invites/{id}/revoke", s.requireAdmin(s.handleAdminRevokeInvite))
 	s.mux.HandleFunc("DELETE /api/admin/invites/{id}", s.requireAdmin(s.handleAdminDeleteInvite))
 
+	// Units endpoints (scoped to active space + built-in global units)
+	s.mux.HandleFunc("GET /api/units", s.requireAuth(s.handleListUnits))
+	s.mux.HandleFunc("POST /api/units", s.requireAuth(s.handleCreateUnit))
+	s.mux.HandleFunc("DELETE /api/units/{id}", s.requireAuth(s.handleDeleteUnit))
+
 	// Dish catalog endpoints (scoped to active space)
 	s.mux.HandleFunc("GET /api/dishes", s.requireAuth(s.handleListDishes))
 	s.mux.HandleFunc("POST /api/dishes", s.requireAuth(s.handleCreateDish))
