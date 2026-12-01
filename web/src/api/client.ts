@@ -7,9 +7,13 @@ import type {
   MealType,
   PlanItem,
   SlotConfig,
+  Space,
+  SpaceInvitation,
+  SpaceMember,
   SystemSettings,
   User,
   UserRole,
+  UserSummary,
 } from '../types'
 
 class ApiError extends Error {
@@ -20,12 +24,23 @@ class ApiError extends Error {
   }
 }
 
+let activeSpaceIdHeader: number | null = null
+
+export function setActiveSpaceId(spaceId: number | null) {
+  activeSpaceIdHeader = spaceId
+}
+
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const extraHeaders: Record<string, string> = {}
+  if (activeSpaceIdHeader && activeSpaceIdHeader > 0) {
+    extraHeaders['X-Space-Id'] = String(activeSpaceIdHeader)
+  }
   const res = await fetch(url, {
     credentials: 'include',
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...extraHeaders,
       ...(options.headers || {}),
     },
   })
@@ -60,6 +75,74 @@ export const api = {
     request<{ ok: boolean }>('/api/auth/password', {
       method: 'PUT',
       body: JSON.stringify({ old_password, new_password }),
+    }),
+
+  // Spaces & Family Management
+  listSpaces: () =>
+    request<{
+      spaces: Space[]
+      current_space_id: number
+      pending_invitations: SpaceInvitation[]
+    }>('/api/spaces'),
+  setCurrentSpace: (space_id: number) =>
+    request<{ current_space_id: number; space: Space }>('/api/spaces/current', {
+      method: 'PUT',
+      body: JSON.stringify({ space_id }),
+    }),
+  createSpace: (payload: { name: string; description?: string; switch?: boolean }) =>
+    request<{ space: Space }>('/api/spaces', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getSpace: (id: number) =>
+    request<{ space: Space; members: SpaceMember[]; invitations: SpaceInvitation[] }>(
+      `/api/spaces/${id}`
+    ),
+  updateSpace: (id: number, payload: { name: string; description: string }) =>
+    request<{ space: Space }>(`/api/spaces/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteSpace: (id: number) =>
+    request<{ ok: boolean }>(`/api/spaces/${id}`, { method: 'DELETE' }),
+  searchSpaceCandidates: (q = '') =>
+    request<{ users: UserSummary[] }>(`/api/spaces/candidates?q=${encodeURIComponent(q)}`),
+  createSpaceInvitation: (
+    spaceId: number,
+    payload: {
+      type: 'user' | 'link'
+      username?: string
+      role: 'editor' | 'viewer'
+      max_uses?: number
+      expires_in_days?: number
+    }
+  ) =>
+    request<{ invitation: SpaceInvitation }>(`/api/spaces/${spaceId}/invitations`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  revokeSpaceInvitation: (spaceId: number, invId: number) =>
+    request<{ ok: boolean }>(`/api/spaces/${spaceId}/invitations/${invId}`, { method: 'DELETE' }),
+  acceptSpaceInvitation: (invId: number) =>
+    request<{ space: Space; current_space_id: number }>(
+      `/api/spaces/invitations/${invId}/accept`,
+      { method: 'POST' }
+    ),
+  declineSpaceInvitation: (invId: number) =>
+    request<{ ok: boolean }>(`/api/spaces/invitations/${invId}/decline`, { method: 'POST' }),
+  joinSpaceByCode: (code: string) =>
+    request<{ space: Space; current_space_id: number }>('/api/spaces/join', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    }),
+  updateSpaceMember: (spaceId: number, userId: number, role: 'editor' | 'viewer') =>
+    request<{ ok: boolean }>(`/api/spaces/${spaceId}/members/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    }),
+  removeSpaceMember: (spaceId: number, userId: number) =>
+    request<{ ok: boolean }>(`/api/spaces/${spaceId}/members/${userId}`, {
+      method: 'DELETE',
     }),
 
   // Admin
@@ -112,12 +195,15 @@ export const api = {
 
   // Dishes
   listDishes: () => request<{ dishes: Dish[] }>('/api/dishes'),
-  createDish: (dish: Omit<Dish, 'id' | 'user_id' | 'created_at' | 'updated_at'>) =>
+  createDish: (dish: Omit<Dish, 'id' | 'user_id' | 'space_id' | 'created_at' | 'updated_at'>) =>
     request<{ dish: Dish }>('/api/dishes', {
       method: 'POST',
       body: JSON.stringify(dish),
     }),
-  updateDish: (id: number, dish: Omit<Dish, 'id' | 'user_id' | 'created_at' | 'updated_at'>) =>
+  updateDish: (
+    id: number,
+    dish: Omit<Dish, 'id' | 'user_id' | 'space_id' | 'created_at' | 'updated_at'>
+  ) =>
     request<{ dish: Dish }>(`/api/dishes/${id}`, {
       method: 'PUT',
       body: JSON.stringify(dish),

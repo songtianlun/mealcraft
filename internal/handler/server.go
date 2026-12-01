@@ -58,6 +58,22 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/auth/me", s.requireAuth(s.handleMe))
 	s.mux.HandleFunc("PUT /api/auth/password", s.requireAuth(s.handleChangePassword))
 
+	// Family & spaces endpoints
+	s.mux.HandleFunc("GET /api/spaces", s.requireAuth(s.handleListSpaces))
+	s.mux.HandleFunc("PUT /api/spaces/current", s.requireAuth(s.handleSetCurrentSpace))
+	s.mux.HandleFunc("POST /api/spaces", s.requireAuth(s.handleCreateSpace))
+	s.mux.HandleFunc("GET /api/spaces/candidates", s.requireAuth(s.handleSearchSpaceCandidates))
+	s.mux.HandleFunc("POST /api/spaces/join", s.requireAuth(s.handleJoinSpaceByCode))
+	s.mux.HandleFunc("POST /api/spaces/invitations/{invId}/accept", s.requireAuth(s.handleAcceptSpaceInvitation))
+	s.mux.HandleFunc("POST /api/spaces/invitations/{invId}/decline", s.requireAuth(s.handleDeclineSpaceInvitation))
+	s.mux.HandleFunc("GET /api/spaces/{id}", s.requireAuth(s.handleGetSpace))
+	s.mux.HandleFunc("PUT /api/spaces/{id}", s.requireAuth(s.handleUpdateSpace))
+	s.mux.HandleFunc("DELETE /api/spaces/{id}", s.requireAuth(s.handleDeleteSpace))
+	s.mux.HandleFunc("POST /api/spaces/{id}/invitations", s.requireAuth(s.handleCreateSpaceInvitation))
+	s.mux.HandleFunc("DELETE /api/spaces/{id}/invitations/{invId}", s.requireAuth(s.handleRevokeSpaceInvitation))
+	s.mux.HandleFunc("PATCH /api/spaces/{id}/members/{userId}", s.requireAuth(s.handleUpdateSpaceMember))
+	s.mux.HandleFunc("DELETE /api/spaces/{id}/members/{userId}", s.requireAuth(s.handleRemoveSpaceMember))
+
 	// Admin endpoints
 	s.mux.HandleFunc("GET /api/admin/settings", s.requireAdmin(s.handleAdminGetSettings))
 	s.mux.HandleFunc("PUT /api/admin/settings", s.requireAdmin(s.handleAdminUpdateSettings))
@@ -70,7 +86,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/admin/invites/{id}/revoke", s.requireAdmin(s.handleAdminRevokeInvite))
 	s.mux.HandleFunc("DELETE /api/admin/invites/{id}", s.requireAdmin(s.handleAdminDeleteInvite))
 
-	// Dish catalog endpoints
+	// Dish catalog endpoints (scoped to active space)
 	s.mux.HandleFunc("GET /api/dishes", s.requireAuth(s.handleListDishes))
 	s.mux.HandleFunc("POST /api/dishes", s.requireAuth(s.handleCreateDish))
 	s.mux.HandleFunc("POST /api/dishes/seed-samples", s.requireAuth(s.handleSeedSamples))
@@ -79,7 +95,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("PUT /api/dishes/{id}", s.requireAuth(s.handleUpdateDish))
 	s.mux.HandleFunc("DELETE /api/dishes/{id}", s.requireAuth(s.handleDeleteDish))
 
-	// Meal planner endpoints
+	// Meal planner endpoints (scoped to active space)
 	s.mux.HandleFunc("GET /api/plans", s.requireAuth(s.handleListPlans))
 	s.mux.HandleFunc("POST /api/plans", s.requireAuth(s.handleCreatePlan))
 	s.mux.HandleFunc("GET /api/plans/{id}", s.requireAuth(s.handleGetPlan))
@@ -136,6 +152,50 @@ func (s *Server) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
 		}
 		next(w, r)
 	})
+}
+
+// resolveSpace determines the active space for a dish/plan request (from X-Space-Id / ?space_id=
+// or the user's server-remembered last_space_id) and enforces membership + optional write permission.
+func (s *Server) resolveSpace(w http.ResponseWriter, r *http.Request, requireWrite bool) (int64, bool) {
+	u := currentUser(r)
+	var spaceID int64
+
+	raw := strings.TrimSpace(r.Header.Get("X-Space-Id"))
+	if raw == "" {
+		raw = strings.TrimSpace(r.URL.Query().Get("space_id"))
+	}
+	if raw != "" {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil || id <= 0 {
+			writeError(w, http.StatusBadRequest, "无效的空间 ID")
+			return 0, false
+		}
+		spaceID = id
+	} else {
+		id, err := s.store.ResolveCurrentSpaceID(u.ID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "无法解析当前空间")
+			return 0, false
+		}
+		spaceID = id
+	}
+
+	role, err := s.store.GetUserSpaceRole(u.ID, spaceID)
+	if err != nil {
+		if errors.Is(err, store.ErrForbidden) {
+			writeError(w, http.StatusForbidden, "你无权访问该空间")
+			return 0, false
+		}
+		writeError(w, http.StatusInternalServerError, "校验空间权限失败")
+		return 0, false
+	}
+
+	if requireWrite && !model.CanEditSpace(role) {
+		writeError(w, http.StatusForbidden, "你在当前空间为旁观（只读）权限，无法修改菜品或菜单")
+		return 0, false
+	}
+
+	return spaceID, true
 }
 
 func currentUser(r *http.Request) model.User {

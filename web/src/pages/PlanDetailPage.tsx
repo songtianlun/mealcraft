@@ -7,6 +7,7 @@ import {
   ChevronUp,
   Copy,
   Edit3,
+  Eye,
   Plus,
   RefreshCw,
   ShoppingBasket,
@@ -27,11 +28,19 @@ import {
 
 interface PlanDetailPageProps {
   planId: number
+  canEdit: boolean
+  spaceName?: string
   onBack: () => void
   onDeleted: () => void
 }
 
-export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProps) {
+export function PlanDetailPage({
+  planId,
+  canEdit,
+  spaceName,
+  onBack,
+  onDeleted,
+}: PlanDetailPageProps) {
   const [plan, setPlan] = useState<MealPlan | null>(null)
   const [dishes, setDishes] = useState<Dish[]>([])
   const [loading, setLoading] = useState(true)
@@ -83,7 +92,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
   const checkedCount = groceries.filter((g) => g.checked).length
 
   async function handleRegenerateAll() {
-    if (!plan) return
+    if (!plan || !canEdit) return
     setBusy(true)
     try {
       const res = await api.regeneratePlan(plan.id)
@@ -94,7 +103,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
   }
 
   async function handleRegenerateSlot(day: number, meal: MealType) {
-    if (!plan) return
+    if (!plan || !canEdit) return
     setBusy(true)
     try {
       const res = await api.regeneratePlan(plan.id, { day_of_week: day, meal_type: meal })
@@ -105,7 +114,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
   }
 
   async function persistItems(nextItems: PlanItem[]) {
-    if (!plan) return
+    if (!plan || !canEdit) return
     setBusy(true)
     try {
       const res = await api.updatePlan(plan.id, { items: nextItems })
@@ -116,7 +125,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
   }
 
   async function handleSwapDish(targetItem: PlanItem, newDishId: number) {
-    if (!plan) return
+    if (!plan || !canEdit) return
     const next = plan.items.map((it) =>
       it.id === targetItem.id ? { ...it, dish_id: newDishId } : it
     )
@@ -124,7 +133,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
   }
 
   async function handleChangeServings(targetItem: PlanItem, servings: number) {
-    if (!plan) return
+    if (!plan || !canEdit) return
     const next = plan.items.map((it) =>
       it.id === targetItem.id ? { ...it, servings } : it
     )
@@ -132,13 +141,13 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
   }
 
   async function handleRemoveItem(targetItem: PlanItem) {
-    if (!plan) return
+    if (!plan || !canEdit) return
     const next = plan.items.filter((it) => it.id !== targetItem.id)
     await persistItems(next)
   }
 
   async function handleAddDishToSlot(day: number, meal: MealType) {
-    if (!plan || dishes.length === 0) return
+    if (!plan || !canEdit || dishes.length === 0) return
     const existingIds = new Set(
       plan.items.filter((i) => i.day_of_week === day && i.meal_type === meal).map((i) => i.dish_id)
     )
@@ -159,7 +168,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
   }
 
   async function handleConfirm() {
-    if (!plan) return
+    if (!plan || !canEdit) return
     setBusy(true)
     try {
       const res = await api.confirmPlan(plan.id)
@@ -170,7 +179,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
   }
 
   async function handleReopen() {
-    if (!plan) return
+    if (!plan || !canEdit) return
     setBusy(true)
     try {
       const res = await api.reopenPlan(plan.id)
@@ -181,7 +190,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
   }
 
   async function handleToggleGrocery(item: GroceryItem) {
-    if (!plan) return
+    if (!plan || !canEdit) return
     const nextChecked = !item.checked
     setPlan({
       ...plan,
@@ -193,7 +202,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
   }
 
   async function handleDeletePlan() {
-    if (!plan) return
+    if (!plan || !canEdit) return
     if (!window.confirm(`确定删除菜谱规划「${plan.title}」吗？`)) return
     await api.deletePlan(plan.id)
     onDeleted()
@@ -250,6 +259,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
   }
 
   const isDraft = plan.status === 'draft'
+  const editableDraft = isDraft && canEdit
 
   return (
     <div className="space-y-5 md:space-y-6">
@@ -264,14 +274,16 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
             >
               <ArrowLeft className="w-3.5 h-3.5" /> 返回规划列表
             </button>
-            <button
-              type="button"
-              onClick={handleDeletePlan}
-              title="删除该规划"
-              className="md:hidden p-2 rounded-xl text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={handleDeletePlan}
+                title="删除该规划"
+                className="md:hidden p-2 rounded-xl text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg sm:text-2xl font-bold text-stone-900">{plan.title}</h1>
@@ -280,7 +292,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
                 isDraft ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
               }`}
             >
-              {isDraft ? '草稿 · 可调整菜品' : '已确认菜谱'}
+              {isDraft ? (canEdit ? '草稿 · 可调整菜品' : '草稿') : '已确认菜谱'}
             </span>
           </div>
           <p className="text-xs text-stone-500">
@@ -290,57 +302,68 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
         </div>
 
         {/* Desktop Actions */}
-        <div className="hidden md:flex flex-wrap items-center gap-2">
-          {isDraft ? (
-            <>
+        {canEdit && (
+          <div className="hidden md:flex flex-wrap items-center gap-2">
+            {isDraft ? (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleRegenerateAll}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-stone-100 text-stone-700 hover:bg-stone-200 disabled:opacity-50 cursor-pointer"
+                >
+                  <RefreshCw className={`w-4 h-4 ${busy ? 'animate-spin' : ''}`} />
+                  整周重新随机
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleConfirm}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs disabled:opacity-50 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  确认菜谱
+                </button>
+              </>
+            ) : (
               <button
                 type="button"
                 disabled={busy}
-                onClick={handleRegenerateAll}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-stone-100 text-stone-700 hover:bg-stone-200 disabled:opacity-50 cursor-pointer"
+                onClick={handleReopen}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 cursor-pointer"
               >
-                <RefreshCw className={`w-4 h-4 ${busy ? 'animate-spin' : ''}`} />
-                整周重新随机
+                <Edit3 className="w-4 h-4" />
+                调整菜品
               </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleConfirm}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs disabled:opacity-50 cursor-pointer"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                确认菜谱
-              </button>
-            </>
-          ) : (
+            )}
             <button
               type="button"
-              disabled={busy}
-              onClick={handleReopen}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 cursor-pointer"
+              onClick={handleDeletePlan}
+              title="删除该规划"
+              className="p-2 rounded-xl text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
             >
-              <Edit3 className="w-4 h-4" />
-              调整菜品
+              <Trash2 className="w-4 h-4" />
             </button>
-          )}
-          <button
-            type="button"
-            onClick={handleDeletePlan}
-            title="删除该规划"
-            className="p-2 rounded-xl text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
+          </div>
+        )}
       </div>
+
+      {!canEdit && (
+        <div className="px-4 py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-xs sm:text-sm text-sky-800 flex items-center gap-2">
+          <Eye className="w-4 h-4 shrink-0 text-sky-600" />
+          <span>
+            你在{spaceName ? `「${spaceName}」` : '当前空间'}为旁观（只读）权限，可浏览菜谱与复制采买清单。
+          </span>
+        </div>
+      )}
 
       {/* Section 1: Daily Meal Cards */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base md:text-lg font-semibold text-stone-900">
-            {isDraft ? '菜品预览与调整' : '每日菜谱安排'}
+            {editableDraft ? '菜品预览与调整' : '每日菜谱安排'}
           </h2>
-          {isDraft && (
+          {editableDraft && (
             <span className="hidden sm:inline text-xs text-stone-500">
               可随时「换一换」或下拉替换任意菜品，满意后点击「确认菜谱」
             </span>
@@ -367,7 +390,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
                       <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800">
                         {MEAL_LABELS[meal]}
                       </span>
-                      {isDraft && (
+                      {editableDraft && (
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
@@ -398,7 +421,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
                           }
                           className="rounded-xl bg-stone-50/80 border border-stone-200/60 p-2.5 md:px-3 md:py-2.5"
                         >
-                          {isDraft ? (
+                          {editableDraft ? (
                             <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                               <select
                                 value={item.dish_id}
@@ -529,6 +552,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
               badge="主副食材"
               badgeClass="bg-emerald-50 text-emerald-700"
               items={ingredientGroceries}
+              canEdit={canEdit}
               expandedKeys={expandedKeys}
               onToggleExpand={(k) => setExpandedKeys((p) => ({ ...p, [k]: !p[k] }))}
               onToggleCheck={handleToggleGrocery}
@@ -538,6 +562,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
               badge="油盐酱醋"
               badgeClass="bg-amber-50 text-amber-800"
               items={seasoningGroceries}
+              canEdit={canEdit}
               expandedKeys={expandedKeys}
               onToggleExpand={(k) => setExpandedKeys((p) => ({ ...p, [k]: !p[k] }))}
               onToggleCheck={handleToggleGrocery}
@@ -549,7 +574,7 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
       {/* Mobile Sticky Bottom Action Bar (above Bottom TabBar) */}
       <div className="md:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-3 py-2 shadow-[0_-4px_14px_rgba(0,0,0,0.05)]">
         <div className="max-w-lg mx-auto flex items-center gap-2">
-          {isDraft ? (
+          {editableDraft ? (
             <>
               <button
                 type="button"
@@ -580,15 +605,17 @@ export function PlanDetailPage({ planId, onBack, onDeleted }: PlanDetailPageProp
             </>
           ) : (
             <>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleReopen}
-                className="h-11 px-3.5 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200 active:bg-amber-100 inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-              >
-                <Edit3 className="w-4 h-4" />
-                调整菜品
-              </button>
+              {canEdit && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleReopen}
+                  className="h-11 px-3.5 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200 active:bg-amber-100 inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <Edit3 className="w-4 h-4" />
+                  调整菜品
+                </button>
+              )}
               <button
                 type="button"
                 onClick={scrollToShopping}
@@ -619,6 +646,7 @@ function GroceryGroup({
   badge,
   badgeClass,
   items,
+  canEdit,
   expandedKeys,
   onToggleExpand,
   onToggleCheck,
@@ -627,6 +655,7 @@ function GroceryGroup({
   badge: string
   badgeClass: string
   items: GroceryItem[]
+  canEdit: boolean
   expandedKeys: Record<string, boolean>
   onToggleExpand: (key: string) => void
   onToggleCheck: (item: GroceryItem) => void
@@ -654,8 +683,11 @@ function GroceryGroup({
                 <div className="px-3.5 py-3 md:py-2.5 flex items-center gap-3 min-h-[48px]">
                   <button
                     type="button"
+                    disabled={!canEdit}
                     onClick={() => onToggleCheck(item)}
-                    className={`w-6 h-6 md:w-5 md:h-5 rounded-lg md:rounded-md border flex items-center justify-center shrink-0 transition cursor-pointer ${
+                    className={`w-6 h-6 md:w-5 md:h-5 rounded-lg md:rounded-md border flex items-center justify-center shrink-0 transition ${
+                      canEdit ? 'cursor-pointer' : 'cursor-default opacity-70'
+                    } ${
                       item.checked
                         ? 'bg-emerald-600 border-emerald-600 text-white'
                         : 'border-stone-300 hover:border-amber-500 bg-white'
@@ -666,10 +698,11 @@ function GroceryGroup({
 
                   <button
                     type="button"
+                    disabled={!canEdit}
                     onClick={() => onToggleCheck(item)}
-                    className={`flex-1 text-left text-sm font-medium py-0.5 cursor-pointer ${
-                      item.checked ? 'line-through text-stone-400' : 'text-stone-800'
-                    }`}
+                    className={`flex-1 text-left text-sm font-medium py-0.5 ${
+                      canEdit ? 'cursor-pointer' : 'cursor-default'
+                    } ${item.checked ? 'line-through text-stone-400' : 'text-stone-800'}`}
                   >
                     {item.name}
                   </button>

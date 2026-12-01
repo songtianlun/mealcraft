@@ -1,6 +1,8 @@
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack'
 export type IngredientKind = 'ingredient' | 'seasoning'
 export type UserRole = 'admin' | 'user'
+export type SpaceKind = 'global' | 'personal' | 'custom'
+export type SpaceRole = 'owner' | 'editor' | 'viewer'
 
 export interface User {
   id: number
@@ -8,8 +10,58 @@ export interface User {
   display_name: string
   role: UserRole
   disabled: boolean
+  last_space_id?: number
   created_at: string
   updated_at: string
+}
+
+export interface UserSummary {
+  id: number
+  username: string
+  display_name: string
+}
+
+export interface Space {
+  id: number
+  name: string
+  kind: SpaceKind
+  description: string
+  owner_id: number
+  is_default: boolean
+  my_role: SpaceRole
+  member_count: number
+  dish_count: number
+  plan_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface SpaceMember {
+  space_id: number
+  user_id: number
+  username: string
+  display_name: string
+  role: SpaceRole
+  joined_at: string
+}
+
+export interface SpaceInvitation {
+  id: number
+  space_id: number
+  space_name?: string
+  space_kind?: SpaceKind
+  invited_by: number
+  invited_by_name?: string
+  invitee_user_id?: number
+  invitee_name?: string
+  invitee_username?: string
+  code?: string
+  role: 'editor' | 'viewer'
+  status: 'pending' | 'accepted' | 'declined' | 'revoked'
+  max_uses: number
+  used_count: number
+  expires_at?: string
+  created_at: string
 }
 
 export interface AuthStatus {
@@ -48,6 +100,7 @@ export interface DishIngredient {
 export interface Dish {
   id: number
   user_id: number
+  space_id?: number
   name: string
   category: string
   meal_types: MealType[]
@@ -107,6 +160,7 @@ export interface GroceryItem {
 export interface MealPlan {
   id: number
   user_id: number
+  space_id?: number
   title: string
   start_date?: string
   status: 'draft' | 'confirmed'
@@ -164,6 +218,23 @@ export const COMMON_UNITS = [
   '把',
   '适量',
 ]
+
+export const SPACE_ROLE_LABELS: Record<SpaceRole, string> = {
+  owner: '创建者',
+  editor: '参与',
+  viewer: '旁观',
+}
+
+export const SPACE_KIND_LABELS: Record<SpaceKind, string> = {
+  global: '全局家庭',
+  personal: '默认空间',
+  custom: '自定义空间',
+}
+
+export function canEditSpace(space: Space | null | undefined): boolean {
+  if (!space) return false
+  return space.my_role === 'owner' || space.my_role === 'editor'
+}
 
 export function formatQty(q: number, unit: string): string {
   if (!q || q <= 0) return unit || '适量'

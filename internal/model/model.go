@@ -8,6 +8,28 @@ const (
 	RoleUser  = "user"
 )
 
+// Space kinds.
+const (
+	SpaceKindGlobal   = "global"
+	SpaceKindPersonal = "personal"
+	SpaceKindCustom   = "custom"
+)
+
+// Space member roles.
+const (
+	SpaceRoleOwner  = "owner"
+	SpaceRoleEditor = "editor" // 参与（可修改菜品和菜单）
+	SpaceRoleViewer = "viewer" // 旁观（只读）
+)
+
+// Space invitation statuses.
+const (
+	SpaceInvitePending  = "pending"
+	SpaceInviteAccepted = "accepted"
+	SpaceInviteDeclined = "declined"
+	SpaceInviteRevoked  = "revoked"
+)
+
 // Ingredient kinds.
 const (
 	KindIngredient = "ingredient"
@@ -31,6 +53,11 @@ const (
 // ValidMeals returns the canonical ordered list of meal types.
 var ValidMeals = []string{MealBreakfast, MealLunch, MealDinner, MealSnack}
 
+// CanEditSpace returns true if the role can modify dishes and meal plans inside a space.
+func CanEditSpace(role string) bool {
+	return role == SpaceRoleOwner || role == SpaceRoleEditor
+}
+
 // User represents a registered account.
 type User struct {
 	ID           int64     `json:"id"`
@@ -39,8 +66,62 @@ type User struct {
 	PasswordHash string    `json:"-"`
 	Role         string    `json:"role"`
 	Disabled     bool      `json:"disabled"`
+	LastSpaceID  int64     `json:"last_space_id,omitempty"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+// UserSummary exposes minimal non-sensitive user fields for space invitation lookup.
+type UserSummary struct {
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+}
+
+// Space represents a global, personal default, or custom family meal-planning space.
+type Space struct {
+	ID          int64     `json:"id"`
+	Name        string    `json:"name"`
+	Kind        string    `json:"kind"` // global | personal | custom
+	Description string    `json:"description"`
+	OwnerID     int64     `json:"owner_id"`
+	IsDefault   bool      `json:"is_default"`
+	MyRole      string    `json:"my_role"` // owner | editor | viewer
+	MemberCount int       `json:"member_count"`
+	DishCount   int       `json:"dish_count"`
+	PlanCount   int       `json:"plan_count"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// SpaceMember represents a user's membership and role inside a space.
+type SpaceMember struct {
+	SpaceID     int64     `json:"space_id"`
+	UserID      int64     `json:"user_id"`
+	Username    string    `json:"username"`
+	DisplayName string    `json:"display_name"`
+	Role        string    `json:"role"` // owner | editor | viewer
+	JoinedAt    time.Time `json:"joined_at"`
+}
+
+// SpaceInvitation represents either a direct user invite or a shareable link/code invite to a space.
+type SpaceInvitation struct {
+	ID             int64      `json:"id"`
+	SpaceID        int64      `json:"space_id"`
+	SpaceName      string     `json:"space_name,omitempty"`
+	SpaceKind      string     `json:"space_kind,omitempty"`
+	InvitedBy      int64      `json:"invited_by"`
+	InvitedByName  string     `json:"invited_by_name,omitempty"`
+	InviteeUserID  *int64     `json:"invitee_user_id,omitempty"`
+	InviteeName    string     `json:"invitee_name,omitempty"`
+	InviteeUser    string     `json:"invitee_username,omitempty"`
+	Code           string     `json:"code,omitempty"`
+	Role           string     `json:"role"`   // editor | viewer
+	Status         string     `json:"status"` // pending | accepted | declined | revoked
+	MaxUses        int        `json:"max_uses"`
+	UsedCount      int        `json:"used_count"`
+	ExpiresAt      *time.Time `json:"expires_at,omitempty"`
+	CreatedAt      time.Time  `json:"created_at"`
 }
 
 // SystemSettings stores admin-controlled registration policy.
@@ -80,10 +161,11 @@ type DishIngredient struct {
 	Note     string  `json:"note,omitempty"`
 }
 
-// Dish represents a recipe/dish the user can cook.
+// Dish represents a recipe/dish inside a space.
 type Dish struct {
 	ID          int64            `json:"id"`
 	UserID      int64            `json:"user_id"`
+	SpaceID     int64            `json:"space_id"`
 	Name        string           `json:"name"`
 	Category    string           `json:"category"`   // 荤菜, 素菜, 半荤半素, 汤羹, 主食, 凉菜, 早餐, 其他
 	MealTypes   []string         `json:"meal_types"` // breakfast, lunch, dinner, snack
@@ -146,10 +228,11 @@ type GroceryItem struct {
 	Sources []GrocerySource    `json:"sources"`
 }
 
-// MealPlan represents a user's multi-day meal plan.
+// MealPlan represents a multi-day meal plan inside a space.
 type MealPlan struct {
 	ID          int64         `json:"id"`
 	UserID      int64         `json:"user_id"`
+	SpaceID     int64         `json:"space_id"`
 	Title       string        `json:"title"`
 	StartDate   string        `json:"start_date,omitempty"` // optional YYYY-MM-DD
 	Status      string        `json:"status"`               // draft | confirmed

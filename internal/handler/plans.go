@@ -13,7 +13,11 @@ import (
 )
 
 func (s *Server) handleListPlans(w http.ResponseWriter, r *http.Request) {
-	plans, err := s.store.ListPlans(currentUser(r).ID)
+	spaceID, ok := s.resolveSpace(w, r, false)
+	if !ok {
+		return
+	}
+	plans, err := s.store.ListPlans(spaceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "获取菜谱规划列表失败")
 		return
@@ -22,12 +26,16 @@ func (s *Server) handleListPlans(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGetPlan(w http.ResponseWriter, r *http.Request) {
+	spaceID, ok := s.resolveSpace(w, r, false)
+	if !ok {
+		return
+	}
 	id, err := parsePathID(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	plan, checks, err := s.store.GetPlan(currentUser(r).ID, id)
+	plan, checks, err := s.store.GetPlan(spaceID, id)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "菜谱规划不存在")
@@ -41,6 +49,10 @@ func (s *Server) handleGetPlan(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleCreatePlan(w http.ResponseWriter, r *http.Request) {
+	spaceID, ok := s.resolveSpace(w, r, true)
+	if !ok {
+		return
+	}
 	var req struct {
 		Title     string             `json:"title"`
 		StartDate string             `json:"start_date"`
@@ -57,21 +69,20 @@ func (s *Server) handleCreatePlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID := currentUser(r).ID
-	dishes, err := s.store.ListDishes(userID)
+	dishes, err := s.store.ListDishes(spaceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "读取菜品库失败")
 		return
 	}
 	if len(dishes) == 0 {
-		writeError(w, http.StatusBadRequest, "菜品库还是空的，请先录入几道拿手菜或导入示例菜谱")
+		writeError(w, http.StatusBadRequest, "当前空间菜品库还是空的，请先录入几道拿手菜或导入示例菜谱")
 		return
 	}
 
 	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
 	generated := service.GeneratePlanItems(dishes, slots, rng)
 
-	plan, err := s.store.CreatePlan(userID, req.Title, req.StartDate, slots, generated)
+	plan, err := s.store.CreatePlan(currentUser(r).ID, spaceID, req.Title, req.StartDate, slots, generated)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "创建菜谱规划失败")
 		return
@@ -81,6 +92,10 @@ func (s *Server) handleCreatePlan(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleUpdatePlan(w http.ResponseWriter, r *http.Request) {
+	spaceID, ok := s.resolveSpace(w, r, true)
+	if !ok {
+		return
+	}
 	id, err := parsePathID(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -96,9 +111,8 @@ func (s *Server) handleUpdatePlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID := currentUser(r).ID
-	// Verify all referenced dishes belong to this user.
-	dishes, err := s.store.ListDishes(userID)
+	// Verify all referenced dishes belong to this space.
+	dishes, err := s.store.ListDishes(spaceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "校验菜品失败")
 		return
@@ -110,7 +124,7 @@ func (s *Server) handleUpdatePlan(w http.ResponseWriter, r *http.Request) {
 	cleanItems := make([]model.PlanItem, 0, len(req.Items))
 	for i, it := range req.Items {
 		if !owned[it.DishID] {
-			writeError(w, http.StatusBadRequest, "包含不存在或无权限的菜品")
+			writeError(w, http.StatusBadRequest, "包含不存在或不属于当前空间的菜品")
 			return
 		}
 		if it.DayOfWeek < 1 || it.DayOfWeek > 7 {
@@ -128,7 +142,7 @@ func (s *Server) handleUpdatePlan(w http.ResponseWriter, r *http.Request) {
 		normSlots = service.NormalizeSlots(req.Slots)
 	}
 
-	if err := s.store.ReplacePlanItems(userID, id, req.Title, normSlots, cleanItems, false); err != nil {
+	if err := s.store.ReplacePlanItems(spaceID, id, req.Title, normSlots, cleanItems, false); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "菜谱规划不存在")
 			return
@@ -137,7 +151,7 @@ func (s *Server) handleUpdatePlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	plan, checks, err := s.store.GetPlan(userID, id)
+	plan, checks, err := s.store.GetPlan(spaceID, id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "读取更新后的规划失败")
 		return
@@ -147,20 +161,22 @@ func (s *Server) handleUpdatePlan(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleRegeneratePlan(w http.ResponseWriter, r *http.Request) {
+	spaceID, ok := s.resolveSpace(w, r, true)
+	if !ok {
+		return
+	}
 	id, err := parsePathID(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	var req struct {
-		// Optional: regenerate only one specific day_of_week + meal_type slot.
 		DayOfWeek int    `json:"day_of_week"`
 		MealType  string `json:"meal_type"`
 	}
 	_ = decodeJSON(r, &req)
 
-	userID := currentUser(r).ID
-	plan, _, err := s.store.GetPlan(userID, id)
+	plan, _, err := s.store.GetPlan(spaceID, id)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "菜谱规划不存在")
@@ -170,13 +186,13 @@ func (s *Server) handleRegeneratePlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	dishes, err := s.store.ListDishes(userID)
+	dishes, err := s.store.ListDishes(spaceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "读取菜品库失败")
 		return
 	}
 	if len(dishes) == 0 {
-		writeError(w, http.StatusBadRequest, "菜品库为空，无法生成菜谱")
+		writeError(w, http.StatusBadRequest, "当前空间菜品库为空，无法生成菜谱")
 		return
 	}
 
@@ -184,7 +200,6 @@ func (s *Server) handleRegeneratePlan(w http.ResponseWriter, r *http.Request) {
 	var nextItems []model.PlanItem
 
 	if req.DayOfWeek >= 1 && req.DayOfWeek <= 7 && req.MealType != "" {
-		// Regenerate only the targeted slot while keeping all other slots intact.
 		dishCount := 0
 		for _, it := range plan.Items {
 			if it.DayOfWeek == req.DayOfWeek && it.MealType == req.MealType {
@@ -204,7 +219,6 @@ func (s *Server) handleRegeneratePlan(w http.ResponseWriter, r *http.Request) {
 		if dishCount == 0 {
 			dishCount = 1
 		}
-		// Prefer dishes not currently used in that slot to guarantee a fresh pick when possible.
 		oldSlotDishIDs := make(map[int64]bool)
 		for _, it := range plan.Items {
 			if it.DayOfWeek == req.DayOfWeek && it.MealType == req.MealType {
@@ -231,12 +245,12 @@ func (s *Server) handleRegeneratePlan(w http.ResponseWriter, r *http.Request) {
 		nextItems = service.GeneratePlanItems(dishes, plan.Slots, rng)
 	}
 
-	if err := s.store.ReplacePlanItems(userID, id, nil, nil, nextItems, false); err != nil {
+	if err := s.store.ReplacePlanItems(spaceID, id, nil, nil, nextItems, false); err != nil {
 		writeError(w, http.StatusInternalServerError, "重新生成菜谱失败")
 		return
 	}
 
-	updated, checks, err := s.store.GetPlan(userID, id)
+	updated, checks, err := s.store.GetPlan(spaceID, id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "读取规划失败")
 		return
@@ -246,13 +260,16 @@ func (s *Server) handleRegeneratePlan(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleConfirmPlan(w http.ResponseWriter, r *http.Request) {
+	spaceID, ok := s.resolveSpace(w, r, true)
+	if !ok {
+		return
+	}
 	id, err := parsePathID(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	userID := currentUser(r).ID
-	if err := s.store.ConfirmPlan(userID, id); err != nil {
+	if err := s.store.ConfirmPlan(spaceID, id); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "菜谱规划不存在")
 			return
@@ -260,7 +277,7 @@ func (s *Server) handleConfirmPlan(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "确认菜谱失败")
 		return
 	}
-	plan, checks, err := s.store.GetPlan(userID, id)
+	plan, checks, err := s.store.GetPlan(spaceID, id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "获取菜谱规划失败")
 		return
@@ -270,13 +287,16 @@ func (s *Server) handleConfirmPlan(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleReopenPlan(w http.ResponseWriter, r *http.Request) {
+	spaceID, ok := s.resolveSpace(w, r, true)
+	if !ok {
+		return
+	}
 	id, err := parsePathID(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	userID := currentUser(r).ID
-	if err := s.store.ReopenPlan(userID, id); err != nil {
+	if err := s.store.ReopenPlan(spaceID, id); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "菜谱规划不存在")
 			return
@@ -284,7 +304,7 @@ func (s *Server) handleReopenPlan(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "重新编辑菜谱失败")
 		return
 	}
-	plan, checks, err := s.store.GetPlan(userID, id)
+	plan, checks, err := s.store.GetPlan(spaceID, id)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "获取菜谱规划失败")
 		return
@@ -294,6 +314,10 @@ func (s *Server) handleReopenPlan(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleToggleGroceryCheck(w http.ResponseWriter, r *http.Request) {
+	spaceID, ok := s.resolveSpace(w, r, true)
+	if !ok {
+		return
+	}
 	id, err := parsePathID(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -311,7 +335,7 @@ func (s *Server) handleToggleGroceryCheck(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusBadRequest, "缺少食材 key")
 		return
 	}
-	if err := s.store.SetGroceryCheck(currentUser(r).ID, id, req.Key, req.Checked); err != nil {
+	if err := s.store.SetGroceryCheck(spaceID, id, req.Key, req.Checked); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "菜谱规划不存在")
 			return
@@ -323,12 +347,16 @@ func (s *Server) handleToggleGroceryCheck(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) handleDeletePlan(w http.ResponseWriter, r *http.Request) {
+	spaceID, ok := s.resolveSpace(w, r, true)
+	if !ok {
+		return
+	}
 	id, err := parsePathID(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := s.store.DeletePlan(currentUser(r).ID, id); err != nil {
+	if err := s.store.DeletePlan(spaceID, id); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "菜谱规划不存在")
 			return

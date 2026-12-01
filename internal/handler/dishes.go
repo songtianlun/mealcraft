@@ -10,7 +10,11 @@ import (
 )
 
 func (s *Server) handleListDishes(w http.ResponseWriter, r *http.Request) {
-	dishes, err := s.store.ListDishes(currentUser(r).ID)
+	spaceID, ok := s.resolveSpace(w, r, false)
+	if !ok {
+		return
+	}
+	dishes, err := s.store.ListDishes(spaceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "获取菜品库失败")
 		return
@@ -19,12 +23,16 @@ func (s *Server) handleListDishes(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGetDish(w http.ResponseWriter, r *http.Request) {
+	spaceID, ok := s.resolveSpace(w, r, false)
+	if !ok {
+		return
+	}
 	id, err := parsePathID(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	dish, err := s.store.GetDish(currentUser(r).ID, id)
+	dish, err := s.store.GetDish(spaceID, id)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "菜品不存在")
@@ -37,6 +45,10 @@ func (s *Server) handleGetDish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleCreateDish(w http.ResponseWriter, r *http.Request) {
+	spaceID, ok := s.resolveSpace(w, r, true)
+	if !ok {
+		return
+	}
 	var req model.Dish
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "请求格式错误")
@@ -46,7 +58,7 @@ func (s *Server) handleCreateDish(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "请填写菜品名称")
 		return
 	}
-	dish, err := s.store.CreateDish(currentUser(r).ID, req)
+	dish, err := s.store.CreateDish(currentUser(r).ID, spaceID, req)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "保存菜品失败")
 		return
@@ -55,6 +67,10 @@ func (s *Server) handleCreateDish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleUpdateDish(w http.ResponseWriter, r *http.Request) {
+	spaceID, ok := s.resolveSpace(w, r, true)
+	if !ok {
+		return
+	}
 	id, err := parsePathID(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -69,7 +85,7 @@ func (s *Server) handleUpdateDish(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "请填写菜品名称")
 		return
 	}
-	dish, err := s.store.UpdateDish(currentUser(r).ID, id, req)
+	dish, err := s.store.UpdateDish(spaceID, id, req)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "菜品不存在")
@@ -82,12 +98,16 @@ func (s *Server) handleUpdateDish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteDish(w http.ResponseWriter, r *http.Request) {
+	spaceID, ok := s.resolveSpace(w, r, true)
+	if !ok {
+		return
+	}
 	id, err := parsePathID(r)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := s.store.DeleteDish(currentUser(r).ID, id); err != nil {
+	if err := s.store.DeleteDish(spaceID, id); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "菜品不存在")
 			return
@@ -99,7 +119,11 @@ func (s *Server) handleDeleteDish(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleIngredientSuggestions(w http.ResponseWriter, r *http.Request) {
-	suggestions, err := s.store.ListIngredientSuggestions(currentUser(r).ID)
+	spaceID, ok := s.resolveSpace(w, r, false)
+	if !ok {
+		return
+	}
+	suggestions, err := s.store.ListIngredientSuggestions(spaceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "获取食材联想失败")
 		return
@@ -108,7 +132,11 @@ func (s *Server) handleIngredientSuggestions(w http.ResponseWriter, r *http.Requ
 }
 
 func (s *Server) handleSeedSamples(w http.ResponseWriter, r *http.Request) {
-	created, err := s.store.SeedSampleDishes(currentUser(r).ID)
+	spaceID, ok := s.resolveSpace(w, r, true)
+	if !ok {
+		return
+	}
+	created, err := s.store.SeedSampleDishes(currentUser(r).ID, spaceID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "导入示例菜谱失败")
 		return

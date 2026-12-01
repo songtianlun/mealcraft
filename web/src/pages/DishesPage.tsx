@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Edit3, Plus, Search, Sparkles, Trash2, UtensilsCrossed } from 'lucide-react'
+import { Edit3, Eye, Plus, Search, Sparkles, Trash2, UtensilsCrossed } from 'lucide-react'
 import { api } from '../api/client'
 import { DishModal } from '../components/DishModal'
 import {
   DISH_CATEGORIES,
   MEAL_LABELS,
+  canEditSpace,
   formatQty,
   type Dish,
   type IngredientSuggestion,
+  type Space,
 } from '../types'
 
 interface DishesPageProps {
+  currentSpace: Space | null
   onDishesChanged?: () => void
 }
 
-export function DishesPage({ onDishesChanged }: DishesPageProps) {
+export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
   const [dishes, setDishes] = useState<Dish[]>([])
   const [suggestions, setSuggestions] = useState<IngredientSuggestion[]>([])
   const [loading, setLoading] = useState(true)
@@ -24,6 +27,8 @@ export function DishesPage({ onDishesChanged }: DishesPageProps) {
   const [editing, setEditing] = useState<Dish | null>(null)
   const [showModal, setShowModal] = useState(false)
   const [notice, setNotice] = useState('')
+
+  const writable = canEditSpace(currentSpace)
 
   async function load() {
     setLoading(true)
@@ -38,7 +43,7 @@ export function DishesPage({ onDishesChanged }: DishesPageProps) {
 
   useEffect(() => {
     void load()
-  }, [])
+  }, [currentSpace?.id])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -50,7 +55,9 @@ export function DishesPage({ onDishesChanged }: DishesPageProps) {
     })
   }, [dishes, query, category])
 
-  async function handleSave(payload: Omit<Dish, 'id' | 'user_id' | 'created_at' | 'updated_at'>) {
+  async function handleSave(
+    payload: Omit<Dish, 'id' | 'user_id' | 'space_id' | 'created_at' | 'updated_at'>
+  ) {
     if (editing) {
       await api.updateDish(editing.id, payload)
     } else {
@@ -74,7 +81,7 @@ export function DishesPage({ onDishesChanged }: DishesPageProps) {
       const res = await api.seedSampleDishes()
       await load()
       onDishesChanged?.()
-      setNotice(res.added > 0 ? `已导入 ${res.added} 道经典家常菜` : '示例菜品均已在你的菜品库中')
+      setNotice(res.added > 0 ? `已导入 ${res.added} 道经典家常菜` : '示例菜品均已在当前空间中')
       setTimeout(() => setNotice(''), 3500)
     } finally {
       setSeeding(false)
@@ -85,36 +92,47 @@ export function DishesPage({ onDishesChanged }: DishesPageProps) {
     <div className="space-y-4 md:space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl md:text-2xl font-bold text-stone-900 tracking-tight">我的菜品库</h1>
+          <h1 className="text-xl md:text-2xl font-bold text-stone-900 tracking-tight">
+            {currentSpace ? `${currentSpace.name} · 菜品库` : '菜品库'}
+          </h1>
           <p className="text-xs md:text-sm text-stone-500 mt-0.5">
             预先录入平时会做的拿手菜及食材调料用量，规划菜谱时自动调用并汇总采买清单
           </p>
         </div>
 
         {/* Desktop actions */}
-        <div className="hidden md:flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleSeedSamples}
-            disabled={seeding}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-white border border-stone-200 text-stone-700 hover:bg-stone-50 cursor-pointer"
-          >
-            <Sparkles className="w-4 h-4 text-amber-600" />
-            {seeding ? '导入中...' : '导入示例家常菜'}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditing(null)
-              setShowModal(true)
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium bg-amber-600 text-white hover:bg-amber-700 shadow-xs cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            录入菜品
-          </button>
-        </div>
+        {writable && (
+          <div className="hidden md:flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleSeedSamples}
+              disabled={seeding}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-white border border-stone-200 text-stone-700 hover:bg-stone-50 cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 text-amber-600" />
+              {seeding ? '导入中...' : '导入示例家常菜'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(null)
+                setShowModal(true)
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium bg-amber-600 text-white hover:bg-amber-700 shadow-xs cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              录入菜品
+            </button>
+          </div>
+        )}
       </div>
+
+      {!writable && currentSpace && (
+        <div className="px-4 py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-xs sm:text-sm text-sky-800 flex items-center gap-2">
+          <Eye className="w-4 h-4 shrink-0 text-sky-600" />
+          <span>你在「{currentSpace.name}」为旁观（只读）权限，可查看全部菜品，不可新增或修改。</span>
+        </div>
+      )}
 
       {notice && (
         <div className="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">
@@ -158,11 +176,13 @@ export function DishesPage({ onDishesChanged }: DishesPageProps) {
         <div className="bg-white rounded-2xl border border-dashed border-stone-300 p-10 md:p-12 text-center space-y-3">
           <UtensilsCrossed className="w-10 h-10 text-stone-300 mx-auto" />
           <div className="font-medium text-stone-700">
-            {dishes.length === 0 ? '还没有录入任何菜品' : '没有匹配的菜品'}
+            {dishes.length === 0 ? '当前空间还没有录入任何菜品' : '没有匹配的菜品'}
           </div>
           <p className="text-sm text-stone-500 max-w-md mx-auto">
             {dishes.length === 0
-              ? '点击下方「录入菜品」添加你的拿手菜，或「导入示例菜」快速体验一周菜谱规划与采买汇总。'
+              ? writable
+                ? '点击下方「录入菜品」添加拿手菜，或「导入示例菜」快速体验一周菜谱规划与采买汇总。'
+                : '空间创建者或参与成员录入菜品后将在这里显示。'
               : '试试清空搜索词或切换其他分类。'}
           </p>
         </div>
@@ -194,27 +214,29 @@ export function DishesPage({ onDishesChanged }: DishesPageProps) {
                         ))}
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditing(dish)
-                          setShowModal(true)
-                        }}
-                        title="编辑"
-                        className="p-2 md:p-1.5 rounded-xl md:rounded-lg text-stone-400 hover:text-amber-700 hover:bg-amber-50 cursor-pointer"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(dish)}
-                        title="删除"
-                        className="p-2 md:p-1.5 rounded-xl md:rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                    {writable && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditing(dish)
+                            setShowModal(true)
+                          }}
+                          title="编辑"
+                          className="p-2 md:p-1.5 rounded-xl md:rounded-lg text-stone-400 hover:text-amber-700 hover:bg-amber-50 cursor-pointer"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(dish)}
+                          title="删除"
+                          className="p-2 md:p-1.5 rounded-xl md:rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {ingredients.length > 0 && (
@@ -262,32 +284,34 @@ export function DishesPage({ onDishesChanged }: DishesPageProps) {
       )}
 
       {/* Mobile Sticky Bottom Action Bar (above TabBar) */}
-      <div className="md:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-3 py-2 shadow-[0_-4px_14px_rgba(0,0,0,0.05)]">
-        <div className="max-w-lg mx-auto flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleSeedSamples}
-            disabled={seeding}
-            className="h-11 px-3.5 rounded-xl text-xs font-medium bg-stone-100 text-stone-700 active:bg-stone-200 inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-          >
-            <Sparkles className="w-4 h-4 text-amber-600" />
-            {seeding ? '导入中...' : '导入示例菜'}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditing(null)
-              setShowModal(true)
-            }}
-            className="flex-1 h-11 px-4 rounded-xl text-sm font-semibold bg-amber-600 text-white active:bg-amber-700 shadow-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="w-5 h-5" />
-            录入菜品
-          </button>
+      {writable && (
+        <div className="md:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-3 py-2 shadow-[0_-4px_14px_rgba(0,0,0,0.05)]">
+          <div className="max-w-lg mx-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSeedSamples}
+              disabled={seeding}
+              className="h-11 px-3.5 rounded-xl text-xs font-medium bg-stone-100 text-stone-700 active:bg-stone-200 inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 text-amber-600" />
+              {seeding ? '导入中...' : '导入示例菜'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(null)
+                setShowModal(true)
+              }}
+              className="flex-1 h-11 px-4 rounded-xl text-sm font-semibold bg-amber-600 text-white active:bg-amber-700 shadow-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-5 h-5" />
+              录入菜品
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
-      {showModal && (
+      {showModal && writable && (
         <DishModal
           initial={editing}
           suggestions={suggestions}

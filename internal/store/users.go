@@ -80,8 +80,8 @@ func (s *Store) GetAuthStatus() (model.AuthStatus, error) {
 	}, nil
 }
 
-// RegisterUser creates a new user following registration policy.
-// The very first registered user is atomically promoted to admin regardless of registration switches.
+// RegisterUser creates a new user following registration policy, creates their personal default space,
+// joins them to the global family space, and remembers their default space.
 func (s *Store) RegisterUser(username, displayName, passwordHash, inviteCode string) (model.User, error) {
 	username = strings.TrimSpace(username)
 	displayName = strings.TrimSpace(displayName)
@@ -105,7 +105,6 @@ func (s *Store) RegisterUser(username, displayName, passwordHash, inviteCode str
 	var usedInviteID int64
 
 	if userCount == 0 {
-		// First registered user becomes the administrator.
 		role = model.RoleAdmin
 	} else {
 		var allowReg, allowInvite string
@@ -128,7 +127,6 @@ func (s *Store) RegisterUser(username, displayName, passwordHash, inviteCode str
 			}
 			usedInviteID = inv.ID
 		} else if openReg && inviteCode != "" {
-			// If open registration is enabled and user still passed an invite code, validate & track it.
 			inv, err := validateInviteTx(tx, inviteCode)
 			if err != nil {
 				return model.User{}, err
@@ -159,6 +157,18 @@ func (s *Store) RegisterUser(username, displayName, passwordHash, inviteCode str
 		}
 	}
 
+	globalSpaceID, err := ensureGlobalSpaceTx(tx)
+	if err != nil {
+		return model.User{}, err
+	}
+	personalSpaceID, err := ensureUserSpacesTx(tx, globalSpaceID, id, displayName, username, role == model.RoleAdmin)
+	if err != nil {
+		return model.User{}, err
+	}
+	if _, err := tx.Exec(`UPDATE users SET last_space_id = ? WHERE id = ?`, personalSpaceID, id); err != nil {
+		return model.User{}, err
+	}
+
 	if err := tx.Commit(); err != nil {
 		return model.User{}, err
 	}
@@ -169,6 +179,7 @@ func (s *Store) RegisterUser(username, displayName, passwordHash, inviteCode str
 		DisplayName: displayName,
 		Role:        role,
 		Disabled:    false,
+		LastSpaceID: personalSpaceID,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}, nil
@@ -205,7 +216,7 @@ func validateInviteTx(tx *sql.Tx, code string) (model.InviteCode, error) {
 	return inv, nil
 }
 
-// CreateUserAdmin allows an admin to directly create a user account.
+// CreateUserAdmin allows an admin to directly create a user account with their default & global spaces.
 func (s *Store) CreateUserAdmin(username, displayName, passwordHash, role string) (model.User, error) {
 	username = strings.TrimSpace(username)
 	displayName = strings.TrimSpace(displayName)
@@ -216,7 +227,14 @@ func (s *Store) CreateUserAdmin(username, displayName, passwordHash, role string
 		role = model.RoleUser
 	}
 	now := time.Now().UTC()
-	res, err := s.db.Exec(
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		return model.User{}, err
+	}
+	defer tx.Rollback()
+
+	res, err := tx.Exec(
 		`INSERT INTO users (username, display_name, password_hash, role, disabled, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)`,
 		username, displayName, passwordHash, role, now, now,
 	)
@@ -230,12 +248,30 @@ func (s *Store) CreateUserAdmin(username, displayName, passwordHash, role string
 	if err != nil {
 		return model.User{}, err
 	}
+
+	globalSpaceID, err := ensureGlobalSpaceTx(tx)
+	if err != nil {
+		return model.User{}, err
+	}
+	personalSpaceID, err := ensureUserSpacesTx(tx, globalSpaceID, id, displayName, username, role == model.RoleAdmin)
+	if err != nil {
+		return model.User{}, err
+	}
+	if _, err := tx.Exec(`UPDATE users SET last_space_id = ? WHERE id = ?`, personalSpaceID, id); err != nil {
+		return model.User{}, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return model.User{}, err
+	}
+
 	return model.User{
 		ID:          id,
 		Username:    username,
 		DisplayName: displayName,
 		Role:        role,
 		Disabled:    false,
+		LastSpaceID: personalSpaceID,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}, nil
@@ -245,10 +281,11 @@ func (s *Store) CreateUserAdmin(username, displayName, passwordHash, role string
 func (s *Store) GetUserByUsername(username string) (model.User, error) {
 	var u model.User
 	var disabled int
+	var lastSpace sql.NullInt64
 	err := s.db.QueryRow(
-		`SELECT id, username, display_name, password_hash, role, disabled, created_at, updated_at FROM users WHERE username = ?`,
+		`SELECT id, username, display_name, password_hash, role, disabled, last_space_id, created_at, updated_at FROM users WHERE username = ?`,
 		strings.TrimSpace(username),
-	).Scan(&u.ID, &u.Username, &u.DisplayName, &u.PasswordHash, &u.Role, &disabled, &u.CreatedAt, &u.UpdatedAt)
+	).Scan(&u.ID, &u.Username, &u.DisplayName, &u.PasswordHash, &u.Role, &disabled, &lastSpace, &u.CreatedAt, &u.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return u, ErrNotFound
@@ -256,6 +293,9 @@ func (s *Store) GetUserByUsername(username string) (model.User, error) {
 		return u, err
 	}
 	u.Disabled = disabled != 0
+	if lastSpace.Valid {
+		u.LastSpaceID = lastSpace.Int64
+	}
 	return u, nil
 }
 
@@ -263,10 +303,11 @@ func (s *Store) GetUserByUsername(username string) (model.User, error) {
 func (s *Store) GetUserByID(id int64) (model.User, error) {
 	var u model.User
 	var disabled int
+	var lastSpace sql.NullInt64
 	err := s.db.QueryRow(
-		`SELECT id, username, display_name, password_hash, role, disabled, created_at, updated_at FROM users WHERE id = ?`,
+		`SELECT id, username, display_name, password_hash, role, disabled, last_space_id, created_at, updated_at FROM users WHERE id = ?`,
 		id,
-	).Scan(&u.ID, &u.Username, &u.DisplayName, &u.PasswordHash, &u.Role, &disabled, &u.CreatedAt, &u.UpdatedAt)
+	).Scan(&u.ID, &u.Username, &u.DisplayName, &u.PasswordHash, &u.Role, &disabled, &lastSpace, &u.CreatedAt, &u.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return u, ErrNotFound
@@ -274,12 +315,15 @@ func (s *Store) GetUserByID(id int64) (model.User, error) {
 		return u, err
 	}
 	u.Disabled = disabled != 0
+	if lastSpace.Valid {
+		u.LastSpaceID = lastSpace.Int64
+	}
 	return u, nil
 }
 
 // ListUsers returns all users sorted by ID ascending.
 func (s *Store) ListUsers() ([]model.User, error) {
-	rows, err := s.db.Query(`SELECT id, username, display_name, role, disabled, created_at, updated_at FROM users ORDER BY id ASC`)
+	rows, err := s.db.Query(`SELECT id, username, display_name, role, disabled, last_space_id, created_at, updated_at FROM users ORDER BY id ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -289,10 +333,14 @@ func (s *Store) ListUsers() ([]model.User, error) {
 	for rows.Next() {
 		var u model.User
 		var disabled int
-		if err := rows.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &disabled, &u.CreatedAt, &u.UpdatedAt); err != nil {
+		var lastSpace sql.NullInt64
+		if err := rows.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &disabled, &lastSpace, &u.CreatedAt, &u.UpdatedAt); err != nil {
 			return nil, err
 		}
 		u.Disabled = disabled != 0
+		if lastSpace.Valid {
+			u.LastSpaceID = lastSpace.Int64
+		}
 		users = append(users, u)
 	}
 	return users, rows.Err()
@@ -308,10 +356,11 @@ func (s *Store) UpdateUserAdmin(targetID int64, displayName, role *string, disab
 
 	var u model.User
 	var curDisabled int
+	var lastSpace sql.NullInt64
 	err = tx.QueryRow(
-		`SELECT id, username, display_name, password_hash, role, disabled, created_at, updated_at FROM users WHERE id = ?`,
+		`SELECT id, username, display_name, password_hash, role, disabled, last_space_id, created_at, updated_at FROM users WHERE id = ?`,
 		targetID,
-	).Scan(&u.ID, &u.Username, &u.DisplayName, &u.PasswordHash, &u.Role, &curDisabled, &u.CreatedAt, &u.UpdatedAt)
+	).Scan(&u.ID, &u.Username, &u.DisplayName, &u.PasswordHash, &u.Role, &curDisabled, &lastSpace, &u.CreatedAt, &u.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return u, ErrNotFound
@@ -319,6 +368,9 @@ func (s *Store) UpdateUserAdmin(targetID int64, displayName, role *string, disab
 		return u, err
 	}
 	u.Disabled = curDisabled != 0
+	if lastSpace.Valid {
+		u.LastSpaceID = lastSpace.Int64
+	}
 
 	nextRole := u.Role
 	if role != nil && (*role == model.RoleAdmin || *role == model.RoleUser) {
@@ -329,7 +381,6 @@ func (s *Store) UpdateUserAdmin(targetID int64, displayName, role *string, disab
 		nextDisabled = *disabled
 	}
 
-	// Protect against demoting or disabling the last active admin.
 	if u.Role == model.RoleAdmin && !u.Disabled && (nextRole != model.RoleAdmin || nextDisabled) {
 		var activeAdmins int
 		if err := tx.QueryRow(`SELECT COUNT(*) FROM users WHERE role = 'admin' AND disabled = 0`).Scan(&activeAdmins); err != nil {
@@ -409,6 +460,10 @@ func (s *Store) DeleteUserAdmin(actorID, targetID int64) error {
 		if activeAdmins <= 1 {
 			return ErrLastAdmin
 		}
+	}
+	// Clean up the deleted user's personal default space.
+	if _, err := tx.Exec(`DELETE FROM spaces WHERE kind = ? AND owner_id = ?`, model.SpaceKindPersonal, targetID); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM users WHERE id = ?`, targetID); err != nil {
 		return err

@@ -10,12 +10,12 @@ import (
 	"github.com/songtianlun/mealcraft/internal/model"
 )
 
-// ListDishes returns all dishes belonging to a user with their ingredients loaded.
-func (s *Store) ListDishes(userID int64) ([]model.Dish, error) {
+// ListDishes returns all dishes belonging to a space with their ingredients loaded.
+func (s *Store) ListDishes(spaceID int64) ([]model.Dish, error) {
 	rows, err := s.db.Query(
-		`SELECT id, user_id, name, category, meal_types, notes, created_at, updated_at
-		 FROM dishes WHERE user_id = ? ORDER BY updated_at DESC, id DESC`,
-		userID,
+		`SELECT id, user_id, space_id, name, category, meal_types, notes, created_at, updated_at
+		 FROM dishes WHERE space_id = ? ORDER BY updated_at DESC, id DESC`,
+		spaceID,
 	)
 	if err != nil {
 		return nil, err
@@ -27,7 +27,7 @@ func (s *Store) ListDishes(userID int64) ([]model.Dish, error) {
 	for rows.Next() {
 		var d model.Dish
 		var mealTypesJSON string
-		if err := rows.Scan(&d.ID, &d.UserID, &d.Name, &d.Category, &mealTypesJSON, &d.Notes, &d.CreatedAt, &d.UpdatedAt); err != nil {
+		if err := rows.Scan(&d.ID, &d.UserID, &d.SpaceID, &d.Name, &d.Category, &mealTypesJSON, &d.Notes, &d.CreatedAt, &d.UpdatedAt); err != nil {
 			return nil, err
 		}
 		d.MealTypes = parseMealTypes(mealTypesJSON)
@@ -46,9 +46,9 @@ func (s *Store) ListDishes(userID int64) ([]model.Dish, error) {
 		`SELECT di.id, di.dish_id, di.name, di.kind, di.quantity, di.unit, di.note
 		 FROM dish_ingredients di
 		 JOIN dishes d ON d.id = di.dish_id
-		 WHERE d.user_id = ?
+		 WHERE d.space_id = ?
 		 ORDER BY di.id ASC`,
-		userID,
+		spaceID,
 	)
 	if err != nil {
 		return nil, err
@@ -67,15 +67,15 @@ func (s *Store) ListDishes(userID int64) ([]model.Dish, error) {
 	return dishes, ingRows.Err()
 }
 
-// GetDish loads a single dish owned by userID.
-func (s *Store) GetDish(userID, dishID int64) (model.Dish, error) {
+// GetDish loads a single dish inside spaceID.
+func (s *Store) GetDish(spaceID, dishID int64) (model.Dish, error) {
 	var d model.Dish
 	var mealTypesJSON string
 	err := s.db.QueryRow(
-		`SELECT id, user_id, name, category, meal_types, notes, created_at, updated_at
-		 FROM dishes WHERE id = ? AND user_id = ?`,
-		dishID, userID,
-	).Scan(&d.ID, &d.UserID, &d.Name, &d.Category, &mealTypesJSON, &d.Notes, &d.CreatedAt, &d.UpdatedAt)
+		`SELECT id, user_id, space_id, name, category, meal_types, notes, created_at, updated_at
+		 FROM dishes WHERE id = ? AND space_id = ?`,
+		dishID, spaceID,
+	).Scan(&d.ID, &d.UserID, &d.SpaceID, &d.Name, &d.Category, &mealTypesJSON, &d.Notes, &d.CreatedAt, &d.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return d, ErrNotFound
@@ -104,10 +104,11 @@ func (s *Store) GetDish(userID, dishID int64) (model.Dish, error) {
 	return d, rows.Err()
 }
 
-// CreateDish inserts a dish and all of its ingredient/seasoning rows in one transaction.
-func (s *Store) CreateDish(userID int64, input model.Dish) (model.Dish, error) {
+// CreateDish inserts a dish and all of its ingredient/seasoning rows into a space.
+func (s *Store) CreateDish(userID, spaceID int64, input model.Dish) (model.Dish, error) {
 	d := normalizeDish(input)
 	d.UserID = userID
+	d.SpaceID = spaceID
 	now := time.Now().UTC()
 	d.CreatedAt = now
 	d.UpdatedAt = now
@@ -121,8 +122,8 @@ func (s *Store) CreateDish(userID int64, input model.Dish) (model.Dish, error) {
 	defer tx.Rollback()
 
 	res, err := tx.Exec(
-		`INSERT INTO dishes (user_id, name, category, meal_types, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		d.UserID, d.Name, d.Category, string(mealTypesJSON), d.Notes, d.CreatedAt, d.UpdatedAt,
+		`INSERT INTO dishes (user_id, space_id, name, category, meal_types, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		d.UserID, d.SpaceID, d.Name, d.Category, string(mealTypesJSON), d.Notes, d.CreatedAt, d.UpdatedAt,
 	)
 	if err != nil {
 		return model.Dish{}, err
@@ -152,11 +153,11 @@ func (s *Store) CreateDish(userID int64, input model.Dish) (model.Dish, error) {
 	return d, nil
 }
 
-// UpdateDish replaces a dish's metadata and ingredient rows atomically.
-func (s *Store) UpdateDish(userID, dishID int64, input model.Dish) (model.Dish, error) {
+// UpdateDish replaces a dish's metadata and ingredient rows atomically within a space.
+func (s *Store) UpdateDish(spaceID, dishID int64, input model.Dish) (model.Dish, error) {
 	d := normalizeDish(input)
 	d.ID = dishID
-	d.UserID = userID
+	d.SpaceID = spaceID
 	d.UpdatedAt = time.Now().UTC()
 
 	mealTypesJSON, _ := json.Marshal(d.MealTypes)
@@ -167,18 +168,20 @@ func (s *Store) UpdateDish(userID, dishID int64, input model.Dish) (model.Dish, 
 	}
 	defer tx.Rollback()
 
+	var ownerUserID int64
 	var createdAt time.Time
-	if err := tx.QueryRow(`SELECT created_at FROM dishes WHERE id = ? AND user_id = ?`, dishID, userID).Scan(&createdAt); err != nil {
+	if err := tx.QueryRow(`SELECT user_id, created_at FROM dishes WHERE id = ? AND space_id = ?`, dishID, spaceID).Scan(&ownerUserID, &createdAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return model.Dish{}, ErrNotFound
 		}
 		return model.Dish{}, err
 	}
+	d.UserID = ownerUserID
 	d.CreatedAt = createdAt
 
 	if _, err := tx.Exec(
-		`UPDATE dishes SET name = ?, category = ?, meal_types = ?, notes = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
-		d.Name, d.Category, string(mealTypesJSON), d.Notes, d.UpdatedAt, dishID, userID,
+		`UPDATE dishes SET name = ?, category = ?, meal_types = ?, notes = ?, updated_at = ? WHERE id = ? AND space_id = ?`,
+		d.Name, d.Category, string(mealTypesJSON), d.Notes, d.UpdatedAt, dishID, spaceID,
 	); err != nil {
 		return model.Dish{}, err
 	}
@@ -206,9 +209,9 @@ func (s *Store) UpdateDish(userID, dishID int64, input model.Dish) (model.Dish, 
 	return d, nil
 }
 
-// DeleteDish deletes a dish owned by userID.
-func (s *Store) DeleteDish(userID, dishID int64) error {
-	res, err := s.db.Exec(`DELETE FROM dishes WHERE id = ? AND user_id = ?`, dishID, userID)
+// DeleteDish deletes a dish inside spaceID.
+func (s *Store) DeleteDish(spaceID, dishID int64) error {
+	res, err := s.db.Exec(`DELETE FROM dishes WHERE id = ? AND space_id = ?`, dishID, spaceID)
 	if err != nil {
 		return err
 	}
@@ -219,17 +222,17 @@ func (s *Store) DeleteDish(userID, dishID int64) error {
 	return nil
 }
 
-// ListIngredientSuggestions returns distinct previously entered ingredients/seasonings for quick autocomplete.
-func (s *Store) ListIngredientSuggestions(userID int64) ([]model.IngredientSuggestion, error) {
+// ListIngredientSuggestions returns distinct previously entered ingredients/seasonings in a space.
+func (s *Store) ListIngredientSuggestions(spaceID int64) ([]model.IngredientSuggestion, error) {
 	rows, err := s.db.Query(
 		`SELECT di.name, di.kind, di.unit
 		 FROM dish_ingredients di
 		 JOIN dishes d ON d.id = di.dish_id
-		 WHERE d.user_id = ?
+		 WHERE d.space_id = ?
 		 GROUP BY LOWER(di.name), di.kind
 		 ORDER BY COUNT(*) DESC, di.name ASC
 		 LIMIT 200`,
-		userID,
+		spaceID,
 	)
 	if err != nil {
 		return nil, err
@@ -247,8 +250,8 @@ func (s *Store) ListIngredientSuggestions(userID int64) ([]model.IngredientSugge
 	return out, rows.Err()
 }
 
-// SeedSampleDishes adds a curated set of home-cooked Chinese dishes so new users can try planning immediately.
-func (s *Store) SeedSampleDishes(userID int64) ([]model.Dish, error) {
+// SeedSampleDishes adds a curated set of home-cooked Chinese dishes into a space.
+func (s *Store) SeedSampleDishes(userID, spaceID int64) ([]model.Dish, error) {
 	samples := []model.Dish{
 		{
 			Name:      "西红柿炒鸡蛋",
@@ -396,7 +399,7 @@ func (s *Store) SeedSampleDishes(userID int64) ([]model.Dish, error) {
 		},
 	}
 
-	existing, err := s.ListDishes(userID)
+	existing, err := s.ListDishes(spaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -410,7 +413,7 @@ func (s *Store) SeedSampleDishes(userID int64) ([]model.Dish, error) {
 		if existingNames[sample.Name] {
 			continue
 		}
-		d, err := s.CreateDish(userID, sample)
+		d, err := s.CreateDish(userID, spaceID, sample)
 		if err != nil {
 			return nil, err
 		}
