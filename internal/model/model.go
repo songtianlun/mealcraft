@@ -130,6 +130,32 @@ type SystemSettings struct {
 	AllowInviteRegistration bool `json:"allow_invite_registration"`
 }
 
+// SMTPConfig holds full SMTP credentials and server settings (internal/storage use).
+type SMTPConfig struct {
+	Enabled    bool   `json:"enabled"`
+	Host       string `json:"host"`
+	Port       int    `json:"port"`
+	Encryption string `json:"encryption"` // ssl | starttls | none
+	Username   string `json:"username"`
+	Password   string `json:"password,omitempty"`
+	FromEmail  string `json:"from_email"`
+	FromName   string `json:"from_name"`
+	SiteURL    string `json:"site_url"`
+}
+
+// SMTPConfigView is the safe admin API representation of SMTPConfig (never exposes Password).
+type SMTPConfigView struct {
+	Enabled     bool   `json:"enabled"`
+	Host        string `json:"host"`
+	Port        int    `json:"port"`
+	Encryption  string `json:"encryption"`
+	Username    string `json:"username"`
+	HasPassword bool   `json:"has_password"`
+	FromEmail   string `json:"from_email"`
+	FromName    string `json:"from_name"`
+	SiteURL     string `json:"site_url"`
+}
+
 // AuthStatus describes public auth capabilities for the login/register screen.
 type AuthStatus struct {
 	HasAdmin                bool `json:"has_admin"`

@@ -5,6 +5,8 @@ import {
   Copy,
   KeyRound,
   Link2,
+  Mail,
+  Send,
   Shield,
   Ticket,
   Trash2,
@@ -12,7 +14,7 @@ import {
   Users,
 } from 'lucide-react'
 import { api } from '../api/client'
-import type { InviteCode, SystemSettings, User, UserRole } from '../types'
+import type { InviteCode, SMTPConfig, SMTPEncryption, SystemSettings, User, UserRole } from '../types'
 
 interface AdminPageProps {
   currentUser: User
@@ -23,6 +25,22 @@ export function AdminPage({ currentUser }: AdminPageProps) {
     allow_registration: false,
     allow_invite_registration: true,
   })
+  const [smtp, setSmtp] = useState<SMTPConfig>({
+    enabled: false,
+    host: '',
+    port: 465,
+    encryption: 'ssl',
+    username: '',
+    has_password: false,
+    from_email: '',
+    from_name: 'MealCraft',
+    site_url: '',
+  })
+  const [smtpPassword, setSmtpPassword] = useState('')
+  const [smtpSaving, setSmtpSaving] = useState(false)
+  const [testEmailTo, setTestEmailTo] = useState('')
+  const [testingSmtp, setTestingSmtp] = useState(false)
+
   const [users, setUsers] = useState<User[]>([])
   const [invites, setInvites] = useState<InviteCode[]>([])
   const [loading, setLoading] = useState(true)
@@ -40,25 +58,40 @@ export function AdminPage({ currentUser }: AdminPageProps) {
   const [invMaxUses, setInvMaxUses] = useState(1)
   const [invDays, setInvDays] = useState(7)
 
+  // Direct email exclusive invite form
+  const [inviteEmail, setInviteEmail] = useState('')
+  const [inviteEmailNote, setInviteEmailNote] = useState('')
+  const [inviteEmailDays, setInviteEmailDays] = useState(7)
+  const [sendingInviteEmail, setSendingInviteEmail] = useState(false)
+
+  // Send existing invite row via email
+  const [emailingInviteId, setEmailingInviteId] = useState<number | null>(null)
+  const [rowInviteEmail, setRowInviteEmail] = useState('')
+  const [sendingRowInvite, setSendingRowInvite] = useState(false)
+
   const [copiedId, setCopiedId] = useState<string>('')
+
+  const smtpReady = smtp.enabled && smtp.host.trim() !== '' && smtp.port > 0
 
   function showToast(msg: string) {
     setToast(msg)
-    setTimeout(() => setToast(''), 2600)
+    setTimeout(() => setToast(''), 3200)
   }
 
   async function loadAll() {
     setLoading(true)
     setError('')
     try {
-      const [s, u, i] = await Promise.all([
+      const [s, u, i, m] = await Promise.all([
         api.adminGetSettings(),
         api.adminListUsers(),
         api.adminListInvites(),
+        api.adminGetSMTP(),
       ])
       setSettings(s)
       setUsers(u.users || [])
       setInvites(i.invites || [])
+      if (m.smtp) setSmtp(m.smtp)
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载管理数据失败')
     } finally {
@@ -80,6 +113,117 @@ export function AdminPage({ currentUser }: AdminPageProps) {
     } catch (err) {
       setError(err instanceof Error ? err.message : '保存设置失败')
       void loadAll()
+    }
+  }
+
+  function handleEncryptionChange(nextEnc: SMTPEncryption) {
+    setSmtp((prev) => {
+      const standardPorts = [465, 587, 25]
+      let nextPort = prev.port
+      if (standardPorts.includes(prev.port)) {
+        nextPort = nextEnc === 'ssl' ? 465 : nextEnc === 'starttls' ? 587 : 25
+      }
+      return { ...prev, encryption: nextEnc, port: nextPort }
+    })
+  }
+
+  async function handleSaveSMTP(e: React.FormEvent) {
+    e.preventDefault()
+    setError('')
+    setSmtpSaving(true)
+    try {
+      const res = await api.adminUpdateSMTP({
+        enabled: smtp.enabled,
+        host: smtp.host,
+        port: Number(smtp.port) || 465,
+        encryption: smtp.encryption,
+        username: smtp.username,
+        password: smtpPassword,
+        from_email: smtp.from_email,
+        from_name: smtp.from_name,
+        site_url: smtp.site_url,
+      })
+      setSmtp(res.smtp)
+      setSmtpPassword('')
+      showToast('SMTP 邮件配置已保存')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存 SMTP 配置失败')
+    } finally {
+      setSmtpSaving(false)
+    }
+  }
+
+  async function handleTestSMTP() {
+    if (!testEmailTo.trim()) {
+      setError('请先填写测试收件人邮箱')
+      return
+    }
+    setError('')
+    setTestingSmtp(true)
+    try {
+      const res = await api.adminTestSMTP({
+        to: testEmailTo.trim(),
+        smtp: {
+          enabled: true,
+          host: smtp.host,
+          port: Number(smtp.port) || 465,
+          encryption: smtp.encryption,
+          username: smtp.username,
+          password: smtpPassword,
+          from_email: smtp.from_email,
+          from_name: smtp.from_name,
+          site_url: smtp.site_url,
+        },
+      })
+      showToast(`测试邮件已发送至 ${res.to}`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '发送测试邮件失败')
+    } finally {
+      setTestingSmtp(false)
+    }
+  }
+
+  async function handleSendExclusiveInvite(e: React.FormEvent) {
+    e.preventDefault()
+    if (!inviteEmail.trim()) return
+    setError('')
+    setSendingInviteEmail(true)
+    try {
+      const res = await api.adminSendInviteEmail({
+        email: inviteEmail.trim(),
+        note: inviteEmailNote.trim(),
+        expires_in_days: Number(inviteEmailDays) || 7,
+      })
+      setInviteEmail('')
+      setInviteEmailNote('')
+      showToast(`已向 ${res.email} 发送专属注册邀请（邀请码 ${res.invite.code}）`)
+      await loadAll()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '发送邀请邮件失败')
+    } finally {
+      setSendingInviteEmail(false)
+    }
+  }
+
+  async function handleSendExistingInviteEmail(inviteId: number) {
+    if (!rowInviteEmail.trim()) {
+      setError('请输入收件人邮箱')
+      return
+    }
+    setError('')
+    setSendingRowInvite(true)
+    try {
+      const res = await api.adminSendInviteEmail({
+        email: rowInviteEmail.trim(),
+        invite_id: inviteId,
+      })
+      setEmailingInviteId(null)
+      setRowInviteEmail('')
+      showToast(`邀请邮件已发送至 ${res.email}`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '发送邀请邮件失败')
+    } finally {
+      setSendingRowInvite(false)
     }
   }
 
@@ -201,7 +345,9 @@ export function AdminPage({ currentUser }: AdminPageProps) {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-stone-900 tracking-tight">系统管理</h1>
-        <p className="text-sm text-stone-500 mt-0.5">控制注册开关、生成邀请注册链接或直接管理用户账号</p>
+        <p className="text-sm text-stone-500 mt-0.5">
+          控制注册开关、配置 SMTP 邮件服务、发送专属邀请注册或直接管理用户账号
+        </p>
       </div>
 
       {toast && (
@@ -243,14 +389,239 @@ export function AdminPage({ currentUser }: AdminPageProps) {
         </div>
       </section>
 
-      {/* 2. Invite Codes */}
+      {/* 2. SMTP Mail Configuration */}
+      <section className="bg-white rounded-2xl border border-stone-200/80 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Mail className="w-5 h-5 text-amber-600" />
+            <h2 className="font-semibold text-stone-900">邮件服务（SMTP）配置</h2>
+          </div>
+          <div className="flex items-center gap-3">
+            <span
+              className={`text-xs font-medium px-2.5 py-1 rounded-full ${
+                smtpReady ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500'
+              }`}
+            >
+              {smtpReady ? '已启用发信' : '未启用'}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={smtp.enabled}
+              onClick={() => setSmtp((prev) => ({ ...prev, enabled: !prev.enabled }))}
+              className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 cursor-pointer ${
+                smtp.enabled ? 'bg-amber-600' : 'bg-stone-300'
+              }`}
+            >
+              <div
+                className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                  smtp.enabled ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        <p className="text-xs text-stone-500">
+          配置 SMTP 后，可直接向指定邮箱发送专属注册邀请，也支持将每周菜谱与采买清单直接分享到邮箱。
+        </p>
+
+        <form onSubmit={handleSaveSMTP} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div className="sm:col-span-5">
+              <label className="block text-xs font-medium text-stone-600 mb-1">
+                SMTP 服务器地址 *
+              </label>
+              <input
+                type="text"
+                placeholder="例如：smtp.qq.com / smtp.exmail.qq.com"
+                value={smtp.host}
+                onChange={(e) => setSmtp((prev) => ({ ...prev, host: e.target.value }))}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <label className="block text-xs font-medium text-stone-600 mb-1">加密方式</label>
+              <select
+                value={smtp.encryption}
+                onChange={(e) => handleEncryptionChange(e.target.value as SMTPEncryption)}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+              >
+                <option value="ssl">SSL / TLS（常用 465）</option>
+                <option value="starttls">STARTTLS（常用 587）</option>
+                <option value="none">不加密（25）</option>
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-stone-600 mb-1">端口 *</label>
+              <input
+                type="number"
+                min={1}
+                max={65535}
+                value={smtp.port}
+                onChange={(e) => setSmtp((prev) => ({ ...prev, port: Number(e.target.value) }))}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-stone-600 mb-1">发件人名称</label>
+              <input
+                type="text"
+                placeholder="MealCraft"
+                value={smtp.from_name}
+                onChange={(e) => setSmtp((prev) => ({ ...prev, from_name: e.target.value }))}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+
+            <div className="sm:col-span-4">
+              <label className="block text-xs font-medium text-stone-600 mb-1">SMTP 账号</label>
+              <input
+                type="text"
+                autoComplete="off"
+                placeholder="登录用户名或发信邮箱"
+                value={smtp.username}
+                onChange={(e) => setSmtp((prev) => ({ ...prev, username: e.target.value }))}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div className="sm:col-span-4">
+              <label className="block text-xs font-medium text-stone-600 mb-1">
+                SMTP 密码 / 授权码
+              </label>
+              <input
+                type="password"
+                autoComplete="new-password"
+                placeholder={smtp.has_password ? '已保存密码，留空保持不变' : '请输入密码或邮箱授权码'}
+                value={smtpPassword}
+                onChange={(e) => setSmtpPassword(e.target.value)}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div className="sm:col-span-4">
+              <label className="block text-xs font-medium text-stone-600 mb-1">发件人邮箱 *</label>
+              <input
+                type="email"
+                placeholder="例如：noreply@frytea.com"
+                value={smtp.from_email}
+                onChange={(e) => setSmtp((prev) => ({ ...prev, from_email: e.target.value }))}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+
+            <div className="sm:col-span-12">
+              <label className="block text-xs font-medium text-stone-600 mb-1">
+                站点访问地址（可选，用于生成邮件中的邀请与菜谱链接）
+              </label>
+              <input
+                type="url"
+                placeholder={`默认自动使用当前地址（${window.location.origin}）`}
+                value={smtp.site_url}
+                onChange={(e) => setSmtp((prev) => ({ ...prev, site_url: e.target.value }))}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-stone-100">
+            <div className="flex items-center gap-2 flex-1 max-w-md">
+              <input
+                type="email"
+                placeholder="输入测试收件邮箱..."
+                value={testEmailTo}
+                onChange={(e) => setTestEmailTo(e.target.value)}
+                className="flex-1 px-3 py-2 text-sm rounded-lg border border-stone-300 bg-stone-50/70 focus:bg-white focus:outline-none focus:border-amber-500"
+              />
+              <button
+                type="button"
+                disabled={testingSmtp}
+                onClick={() => void handleTestSMTP()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50 shrink-0 cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                {testingSmtp ? '发送中...' : '测试发信'}
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              disabled={smtpSaving}
+              className="px-5 py-2 rounded-lg text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 shadow-xs cursor-pointer shrink-0"
+            >
+              {smtpSaving ? '保存中...' : '保存 SMTP 配置'}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* 3. Invite Codes & Exclusive Email Invitations */}
       <section className="bg-white rounded-2xl border border-stone-200/80 p-5 space-y-4">
         <div className="flex items-center gap-2">
           <Ticket className="w-5 h-5 text-amber-600" />
           <h2 className="font-semibold text-stone-900">邀请注册管理</h2>
         </div>
 
-        <form onSubmit={handleCreateInvite} className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-stone-50 p-3.5 rounded-xl border border-stone-200/70">
+        {/* Direct Exclusive Email Invite */}
+        <form
+          onSubmit={handleSendExclusiveInvite}
+          className="bg-amber-50/60 p-3.5 rounded-xl border border-amber-200/80 space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-sm font-semibold text-amber-950">
+              <Mail className="w-4 h-4 text-amber-600" />
+              向指定邮箱发送专属邀请注册
+            </div>
+            <span className="text-[11px] text-amber-800/80">
+              {smtpReady
+                ? '自动生成限用 1 次的专属邀请码并直发邮件'
+                : '请先在上方配置并启用 SMTP 邮件服务'}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <input
+              type="email"
+              required
+              disabled={!smtpReady || sendingInviteEmail}
+              placeholder="收件人邮箱 *（如：family@example.com）"
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              className="sm:col-span-5 px-3 py-2 text-sm rounded-lg border border-amber-300/80 bg-white disabled:bg-stone-100 disabled:text-stone-400"
+            />
+            <input
+              type="text"
+              disabled={!smtpReady || sendingInviteEmail}
+              placeholder="备注（可选，如：给爸爸用）"
+              value={inviteEmailNote}
+              onChange={(e) => setInviteEmailNote(e.target.value)}
+              className="sm:col-span-3 px-3 py-2 text-sm rounded-lg border border-amber-300/80 bg-white disabled:bg-stone-100 disabled:text-stone-400"
+            />
+            <div className="sm:col-span-2 flex items-center gap-1.5">
+              <span className="text-xs text-stone-500 shrink-0">有效天</span>
+              <input
+                type="number"
+                min={1}
+                disabled={!smtpReady || sendingInviteEmail}
+                value={inviteEmailDays}
+                onChange={(e) => setInviteEmailDays(Number(e.target.value))}
+                className="w-full px-2.5 py-2 text-sm rounded-lg border border-amber-300/80 bg-white disabled:bg-stone-100 disabled:text-stone-400"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={!smtpReady || sendingInviteEmail}
+              className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-45 cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5" />
+              {sendingInviteEmail ? '发送中...' : '发送邀请'}
+            </button>
+          </div>
+        </form>
+
+        {/* Manual Invite Code Generator */}
+        <form
+          onSubmit={handleCreateInvite}
+          className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-stone-50 p-3.5 rounded-xl border border-stone-200/70"
+        >
           <input
             type="text"
             placeholder="备注（如：给家人用）"
@@ -282,9 +653,9 @@ export function AdminPage({ currentUser }: AdminPageProps) {
           </div>
           <button
             type="submit"
-            className="sm:col-span-3 px-4 py-2 rounded-lg text-sm font-medium bg-amber-600 text-white hover:bg-amber-700 cursor-pointer"
+            className="sm:col-span-3 px-4 py-2 rounded-lg text-sm font-medium bg-stone-900 text-white hover:bg-stone-800 cursor-pointer"
           >
-            生成邀请码
+            仅生成邀请码
           </button>
         </form>
 
@@ -297,66 +668,121 @@ export function AdminPage({ currentUser }: AdminPageProps) {
               const exhausted = inv.max_uses > 0 && inv.used_count >= inv.max_uses
               const active = !inv.revoked && !expired && !exhausted
               const inviteUrl = `${window.location.origin}/?invite=${inv.code}`
+              const isEmailingThis = emailingInviteId === inv.id
               return (
-                <div
-                  key={inv.id}
-                  className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white"
-                >
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <code className="font-mono font-semibold text-sm text-stone-900 bg-stone-100 px-2 py-0.5 rounded">
-                        {inv.code}
-                      </code>
-                      <span
-                        className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
-                          active ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-600'
-                        }`}
-                      >
-                        {inv.revoked ? '已吊销' : expired ? '已过期' : exhausted ? '已用完' : '有效'}
-                      </span>
-                      {inv.note && <span className="text-xs text-stone-500">{inv.note}</span>}
+                <div key={inv.id} className="px-4 py-3 bg-white space-y-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <code className="font-mono font-semibold text-sm text-stone-900 bg-stone-100 px-2 py-0.5 rounded">
+                          {inv.code}
+                        </code>
+                        <span
+                          className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
+                            active ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-600'
+                          }`}
+                        >
+                          {inv.revoked ? '已吊销' : expired ? '已过期' : exhausted ? '已用完' : '有效'}
+                        </span>
+                        {inv.note && <span className="text-xs text-stone-500">{inv.note}</span>}
+                      </div>
+                      <div className="text-xs text-stone-400">
+                        已用 {inv.used_count} / {inv.max_uses === 0 ? '不限' : inv.max_uses} 次 ·{' '}
+                        {inv.expires_at ? `过期时间 ${inv.expires_at.slice(0, 10)}` : '永不过期'}
+                      </div>
                     </div>
-                    <div className="text-xs text-stone-400">
-                      已用 {inv.used_count} / {inv.max_uses === 0 ? '不限' : inv.max_uses} 次 ·{' '}
-                      {inv.expires_at ? `过期时间 ${inv.expires_at.slice(0, 10)}` : '永不过期'}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => copyText(`code-${inv.id}`, inv.code)}
-                      className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 cursor-pointer"
-                    >
-                      {copiedId === `code-${inv.id}` ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                      复制码
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => copyText(`url-${inv.id}`, inviteUrl)}
-                      className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 cursor-pointer"
-                    >
-                      {copiedId === `url-${inv.id}` ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Link2 className="w-3.5 h-3.5" />}
-                      复制链接
-                    </button>
-                    {active && (
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                       <button
                         type="button"
-                        onClick={() => handleRevokeInvite(inv)}
-                        title="吊销"
-                        className="p-1.5 rounded-lg text-stone-400 hover:text-amber-700 hover:bg-amber-50 cursor-pointer"
+                        onClick={() => copyText(`code-${inv.id}`, inv.code)}
+                        className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 cursor-pointer"
                       >
-                        <Ban className="w-4 h-4" />
+                        {copiedId === `code-${inv.id}` ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        复制码
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteInvite(inv)}
-                      title="删除"
-                      className="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => copyText(`url-${inv.id}`, inviteUrl)}
+                        className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 cursor-pointer"
+                      >
+                        {copiedId === `url-${inv.id}` ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Link2 className="w-3.5 h-3.5" />
+                        )}
+                        复制链接
+                      </button>
+                      {active && smtpReady && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEmailingInviteId(isEmailingThis ? null : inv.id)
+                            setRowInviteEmail('')
+                          }}
+                          className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 cursor-pointer"
+                        >
+                          <Mail className="w-3.5 h-3.5" />
+                          发邮件
+                        </button>
+                      )}
+                      {active && (
+                        <button
+                          type="button"
+                          onClick={() => handleRevokeInvite(inv)}
+                          title="吊销"
+                          className="p-1.5 rounded-lg text-stone-400 hover:text-amber-700 hover:bg-amber-50 cursor-pointer"
+                        >
+                          <Ban className="w-4 h-4" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteInvite(inv)}
+                        title="删除"
+                        className="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
+
+                  {isEmailingThis && (
+                    <div className="flex items-center gap-2 pt-2 border-t border-stone-100">
+                      <input
+                        type="email"
+                        autoFocus
+                        placeholder="输入收件人邮箱..."
+                        value={rowInviteEmail}
+                        onChange={(e) => setRowInviteEmail(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            void handleSendExistingInviteEmail(inv.id)
+                          }
+                        }}
+                        className="flex-1 px-3 py-1.5 text-sm rounded-lg border border-sky-300 bg-white focus:outline-none focus:border-sky-500"
+                      />
+                      <button
+                        type="button"
+                        disabled={sendingRowInvite}
+                        onClick={() => void handleSendExistingInviteEmail(inv.id)}
+                        className="px-3 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-semibold hover:bg-sky-700 disabled:opacity-50 cursor-pointer shrink-0"
+                      >
+                        {sendingRowInvite ? '发送中...' : '发送'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEmailingInviteId(null)}
+                        className="px-2.5 py-1.5 rounded-lg bg-stone-100 text-stone-600 text-xs hover:bg-stone-200 cursor-pointer shrink-0"
+                      >
+                        取消
+                      </button>
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -364,14 +790,17 @@ export function AdminPage({ currentUser }: AdminPageProps) {
         )}
       </section>
 
-      {/* 3. Direct User Creation & User List */}
+      {/* 4. Direct User Creation & User List */}
       <section className="bg-white rounded-2xl border border-stone-200/80 p-5 space-y-4">
         <div className="flex items-center gap-2">
           <Users className="w-5 h-5 text-amber-600" />
           <h2 className="font-semibold text-stone-900">用户管理（{users.length}）</h2>
         </div>
 
-        <form onSubmit={handleCreateUser} className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-stone-50 p-3.5 rounded-xl border border-stone-200/70">
+        <form
+          onSubmit={handleCreateUser}
+          className="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-stone-50 p-3.5 rounded-xl border border-stone-200/70"
+        >
           <input
             type="text"
             required
@@ -422,7 +851,9 @@ export function AdminPage({ currentUser }: AdminPageProps) {
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-sm text-stone-900">{u.display_name || u.username}</span>
+                    <span className="font-semibold text-sm text-stone-900">
+                      {u.display_name || u.username}
+                    </span>
                     <span className="text-xs text-stone-400">@{u.username}</span>
                     <span
                       className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
@@ -440,7 +871,9 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                     )}
                     {isSelf && <span className="text-[11px] text-emerald-700">（当前账号）</span>}
                   </div>
-                  <div className="text-xs text-stone-400 mt-0.5">创建于 {u.created_at.slice(0, 10)}</div>
+                  <div className="text-xs text-stone-400 mt-0.5">
+                    创建于 {u.created_at.slice(0, 10)}
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">

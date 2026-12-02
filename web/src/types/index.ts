@@ -75,6 +75,20 @@ export interface SystemSettings {
   allow_invite_registration: boolean
 }
 
+export type SMTPEncryption = 'ssl' | 'starttls' | 'none'
+
+export interface SMTPConfig {
+  enabled: boolean
+  host: string
+  port: number
+  encryption: SMTPEncryption
+  username: string
+  has_password: boolean
+  from_email: string
+  from_name: string
+  site_url: string
+}
+
 export interface InviteCode {
   id: number
   code: string

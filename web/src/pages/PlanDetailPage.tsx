@@ -9,6 +9,7 @@ import {
   Copy,
   Edit3,
   Eye,
+  Mail,
   Plus,
   RefreshCw,
   Share2,
@@ -17,7 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import { api } from '../api/client'
-import { SharePlanModal } from '../components/SharePlanModal'
+import { SharePlanModal, type ShareMode } from '../components/SharePlanModal'
 import {
   ALL_MEALS,
   DAY_LABELS,
@@ -76,7 +77,7 @@ export function PlanDetailPage({
   const [groceryFilter, setGroceryFilter] = useState<GroceryFilter>('all')
   const [mobileTab, setMobileTab] = useState<'menu' | 'shopping'>('menu')
   const [mobileDayFilter, setMobileDayFilter] = useState<number | 'all'>('all')
-  const [showShareModal, setShowShareModal] = useState(false)
+  const [shareMode, setShareMode] = useState<ShareMode | null>(null)
   const [error, setError] = useState('')
 
   async function load() {
@@ -352,11 +353,19 @@ export function PlanDetailPage({
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => setShowShareModal(true)}
+            onClick={() => setShareMode('image')}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200/80 transition cursor-pointer"
           >
             <Share2 className="w-3.5 h-3.5" />
             分享图片
+          </button>
+          <button
+            type="button"
+            onClick={() => setShareMode('email')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-stone-700 hover:bg-stone-50 border border-stone-200 transition cursor-pointer"
+          >
+            <Mail className="w-3.5 h-3.5 text-amber-600" />
+            发邮件
           </button>
           {!editableDraft && (
             <button
@@ -448,7 +457,7 @@ export function PlanDetailPage({
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              onClick={() => setShowShareModal(true)}
+              onClick={() => setShareMode('image')}
               title="生成共享图片"
               className="h-8 px-2.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200/80 active:bg-amber-100 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
             >
@@ -1054,7 +1063,7 @@ export function PlanDetailPage({
               )}
               <button
                 type="button"
-                onClick={() => setShowShareModal(true)}
+                onClick={() => setShareMode('image')}
                 className="h-10 px-3 rounded-xl text-xs font-medium bg-stone-100 text-stone-700 active:bg-stone-200 inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
               >
                 <Share2 className="w-3.5 h-3.5 text-amber-600" />
@@ -1074,11 +1083,12 @@ export function PlanDetailPage({
         </div>
       </div>
 
-      {showShareModal && (
+      {shareMode && (
         <SharePlanModal
           plan={plan}
           spaceName={spaceName}
-          onClose={() => setShowShareModal(false)}
+          initialMode={shareMode}
+          onClose={() => setShareMode(null)}
         />
       )}
     </div>

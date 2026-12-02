@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/songtianlun/mealcraft/internal/auth"
+	"github.com/songtianlun/mealcraft/internal/mailer"
 	"github.com/songtianlun/mealcraft/internal/model"
 	"github.com/songtianlun/mealcraft/internal/static"
 	"github.com/songtianlun/mealcraft/internal/store"
@@ -25,6 +26,7 @@ type Server struct {
 	auth         *auth.Manager
 	secureCookie bool
 	version      string
+	sendMail     mailer.Sender
 	mux          *http.ServeMux
 }
 
@@ -35,10 +37,18 @@ func NewServer(st *store.Store, authMgr *auth.Manager, secureCookie bool, versio
 		auth:         authMgr,
 		secureCookie: secureCookie,
 		version:      version,
+		sendMail:     mailer.Send,
 		mux:          http.NewServeMux(),
 	}
 	s.registerRoutes()
 	return s
+}
+
+// SetMailSender overrides the outbound mail sender (primarily for testing).
+func (s *Server) SetMailSender(fn mailer.Sender) {
+	if fn != nil {
+		s.sendMail = fn
+	}
 }
 
 // ServeHTTP satisfies http.Handler.
@@ -83,8 +93,15 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("DELETE /api/admin/users/{id}", s.requireAdmin(s.handleAdminDeleteUser))
 	s.mux.HandleFunc("GET /api/admin/invites", s.requireAdmin(s.handleAdminListInvites))
 	s.mux.HandleFunc("POST /api/admin/invites", s.requireAdmin(s.handleAdminCreateInvite))
+	s.mux.HandleFunc("POST /api/admin/invites/send", s.requireAdmin(s.handleAdminSendInviteEmail))
 	s.mux.HandleFunc("POST /api/admin/invites/{id}/revoke", s.requireAdmin(s.handleAdminRevokeInvite))
 	s.mux.HandleFunc("DELETE /api/admin/invites/{id}", s.requireAdmin(s.handleAdminDeleteInvite))
+
+	// Mail & SMTP endpoints
+	s.mux.HandleFunc("GET /api/mail/status", s.requireAuth(s.handleMailStatus))
+	s.mux.HandleFunc("GET /api/admin/smtp", s.requireAdmin(s.handleAdminGetSMTP))
+	s.mux.HandleFunc("PUT /api/admin/smtp", s.requireAdmin(s.handleAdminUpdateSMTP))
+	s.mux.HandleFunc("POST /api/admin/smtp/test", s.requireAdmin(s.handleAdminTestSMTP))
 
 	// Units endpoints (scoped to active space + built-in global units)
 	s.mux.HandleFunc("GET /api/units", s.requireAuth(s.handleListUnits))
@@ -114,6 +131,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/plans/{id}/confirm", s.requireAuth(s.handleConfirmPlan))
 	s.mux.HandleFunc("POST /api/plans/{id}/reopen", s.requireAuth(s.handleReopenPlan))
 	s.mux.HandleFunc("PUT /api/plans/{id}/groceries/check", s.requireAuth(s.handleToggleGroceryCheck))
+	s.mux.HandleFunc("POST /api/plans/{id}/share-email", s.requireAuth(s.handleSharePlanEmail))
 	s.mux.HandleFunc("DELETE /api/plans/{id}", s.requireAuth(s.handleDeletePlan))
 
 	// Embedded SPA static files fallback
