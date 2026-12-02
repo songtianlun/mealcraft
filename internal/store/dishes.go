@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"math"
 	"strings"
 	"time"
 
@@ -134,21 +135,11 @@ func (s *Store) CreateDish(userID, spaceID int64, input model.Dish) (model.Dish,
 	}
 	d.ID = id
 
-	for i := range d.Ingredients {
-		ing := &d.Ingredients[i]
-		ing.DishID = d.ID
-		ingRes, err := tx.Exec(
-			`INSERT INTO dish_ingredients (dish_id, name, kind, quantity, unit, note) VALUES (?, ?, ?, ?, ?, ?)`,
-			ing.DishID, ing.Name, ing.Kind, ing.Quantity, ing.Unit, ing.Note,
-		)
-		if err != nil {
-			return model.Dish{}, err
-		}
-		ing.ID, _ = ingRes.LastInsertId()
-		if err := ensureUnitTx(tx, d.SpaceID, ing.Unit); err != nil {
-			return model.Dish{}, err
-		}
+	savedIngs, err := saveDishIngredientsTx(tx, d.SpaceID, d.ID, d.Ingredients)
+	if err != nil {
+		return model.Dish{}, err
 	}
+	d.Ingredients = savedIngs
 
 	if err := tx.Commit(); err != nil {
 		return model.Dish{}, err
@@ -193,21 +184,11 @@ func (s *Store) UpdateDish(spaceID, dishID int64, input model.Dish) (model.Dish,
 		return model.Dish{}, err
 	}
 
-	for i := range d.Ingredients {
-		ing := &d.Ingredients[i]
-		ing.DishID = dishID
-		ingRes, err := tx.Exec(
-			`INSERT INTO dish_ingredients (dish_id, name, kind, quantity, unit, note) VALUES (?, ?, ?, ?, ?, ?)`,
-			ing.DishID, ing.Name, ing.Kind, ing.Quantity, ing.Unit, ing.Note,
-		)
-		if err != nil {
-			return model.Dish{}, err
-		}
-		ing.ID, _ = ingRes.LastInsertId()
-		if err := ensureUnitTx(tx, spaceID, ing.Unit); err != nil {
-			return model.Dish{}, err
-		}
+	savedIngs, err := saveDishIngredientsTx(tx, spaceID, dishID, d.Ingredients)
+	if err != nil {
+		return model.Dish{}, err
 	}
+	d.Ingredients = savedIngs
 
 	if err := tx.Commit(); err != nil {
 		return model.Dish{}, err
@@ -228,32 +209,21 @@ func (s *Store) DeleteDish(spaceID, dishID int64) error {
 	return nil
 }
 
-// ListIngredientSuggestions returns distinct previously entered ingredients/seasonings in a space.
+// ListIngredientSuggestions returns distinct canonical ingredients/seasonings in a space.
 func (s *Store) ListIngredientSuggestions(spaceID int64) ([]model.IngredientSuggestion, error) {
-	rows, err := s.db.Query(
-		`SELECT di.name, di.kind, di.unit
-		 FROM dish_ingredients di
-		 JOIN dishes d ON d.id = di.dish_id
-		 WHERE d.space_id = ?
-		 GROUP BY LOWER(di.name), di.kind
-		 ORDER BY COUNT(*) DESC, di.name ASC
-		 LIMIT 200`,
-		spaceID,
-	)
+	items, err := s.ListIngredients(spaceID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	out := make([]model.IngredientSuggestion, 0)
-	for rows.Next() {
-		var s model.IngredientSuggestion
-		if err := rows.Scan(&s.Name, &s.Kind, &s.Unit); err != nil {
-			return nil, err
-		}
-		out = append(out, s)
+	out := make([]model.IngredientSuggestion, 0, len(items))
+	for _, it := range items {
+		out = append(out, model.IngredientSuggestion{
+			Name: it.Name,
+			Kind: it.Kind,
+			Unit: it.Unit,
+		})
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // SeedSampleDishes adds a curated set of home-cooked Chinese dishes into a space.
@@ -461,28 +431,97 @@ func normalizeDish(d model.Dish) model.Dish {
 		if name == "" {
 			continue
 		}
-		kind := ing.Kind
-		if kind != model.KindSeasoning {
+		kind := strings.TrimSpace(ing.Kind)
+		if kind != "" && kind != model.KindSeasoning && kind != model.KindIngredient {
 			kind = model.KindIngredient
 		}
 		qty := ing.Quantity
 		if qty < 0 {
 			qty = 0
 		}
-		unit := strings.TrimSpace(ing.Unit)
-		if unit == "" {
-			unit = "适量"
-		}
 		cleanIngs = append(cleanIngs, model.DishIngredient{
 			Name:     name,
 			Kind:     kind,
 			Quantity: qty,
-			Unit:     unit,
+			Unit:     strings.TrimSpace(ing.Unit),
 			Note:     strings.TrimSpace(ing.Note),
 		})
 	}
 	d.Ingredients = cleanIngs
 	return d
+}
+
+// saveDishIngredientsTx ensures every ingredient exists in the space's catalog (auto-creating
+// missing ones and adopting canonical casing/defaults), auto-merges duplicate rows inside the
+// same dish, and persists them to dish_ingredients.
+func saveDishIngredientsTx(tx *sql.Tx, spaceID, dishID int64, input []model.DishIngredient) ([]model.DishIngredient, error) {
+	resolved := make([]model.DishIngredient, 0, len(input))
+	mergeIndex := make(map[string]int, len(input))
+
+	for _, raw := range input {
+		name := strings.TrimSpace(raw.Name)
+		if name == "" {
+			continue
+		}
+		rawUnit := strings.TrimSpace(raw.Unit)
+		rawKind := strings.TrimSpace(raw.Kind)
+
+		canonical, err := ensureIngredientTx(tx, spaceID, name, rawKind, rawUnit)
+		if err != nil {
+			return nil, err
+		}
+
+		finalKind := rawKind
+		if finalKind == "" {
+			finalKind = canonical.Kind
+		} else {
+			finalKind = normalizeIngredientKind(finalKind)
+		}
+		finalUnit := rawUnit
+		if finalUnit == "" {
+			finalUnit = canonical.Unit
+		}
+		if err := ensureUnitTx(tx, spaceID, finalUnit); err != nil {
+			return nil, err
+		}
+
+		// Auto-merge duplicate entries in the same dish sharing the same ingredient name & unit.
+		mergeKey := strings.ToLower(canonical.Name) + "\x00" + strings.ToLower(finalUnit)
+		if idx, exists := mergeIndex[mergeKey]; exists {
+			resolved[idx].Quantity = math.Round((resolved[idx].Quantity+raw.Quantity)*100) / 100
+			if raw.Note != "" && !strings.Contains(resolved[idx].Note, raw.Note) {
+				if resolved[idx].Note == "" {
+					resolved[idx].Note = raw.Note
+				} else {
+					resolved[idx].Note += "；" + raw.Note
+				}
+			}
+			continue
+		}
+
+		mergeIndex[mergeKey] = len(resolved)
+		resolved = append(resolved, model.DishIngredient{
+			DishID:   dishID,
+			Name:     canonical.Name,
+			Kind:     finalKind,
+			Quantity: math.Round(raw.Quantity*100) / 100,
+			Unit:     finalUnit,
+			Note:     raw.Note,
+		})
+	}
+
+	for i := range resolved {
+		ing := &resolved[i]
+		ingRes, err := tx.Exec(
+			`INSERT INTO dish_ingredients (dish_id, name, kind, quantity, unit, note) VALUES (?, ?, ?, ?, ?, ?)`,
+			ing.DishID, ing.Name, ing.Kind, ing.Quantity, ing.Unit, ing.Note,
+		)
+		if err != nil {
+			return nil, err
+		}
+		ing.ID, _ = ingRes.LastInsertId()
+	}
+	return resolved, nil
 }
 
 func parseMealTypes(raw string) []string {

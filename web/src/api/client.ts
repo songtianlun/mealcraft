@@ -1,6 +1,8 @@
 import type {
   AuthStatus,
   Dish,
+  IngredientKind,
+  IngredientOption,
   IngredientSuggestion,
   InviteCode,
   MealPlan,
@@ -203,6 +205,16 @@ export const api = {
     }),
   deleteUnit: (id: number) =>
     request<{ ok: boolean }>(`/api/units/${id}`, { method: 'DELETE' }),
+
+  // Ingredients catalog
+  listIngredients: () => request<{ ingredients: IngredientOption[] }>('/api/ingredients'),
+  createIngredient: (payload: { name: string; kind: IngredientKind; unit: string }) =>
+    request<{ ingredient: IngredientOption; created: boolean }>('/api/ingredients', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteIngredient: (id: number) =>
+    request<{ ok: boolean }>(`/api/ingredients/${id}`, { method: 'DELETE' }),
 
   // Dishes
   listDishes: () => request<{ dishes: Dish[] }>('/api/dishes'),

@@ -116,6 +116,15 @@ export interface IngredientSuggestion {
   unit: string
 }
 
+export interface IngredientOption {
+  id: number
+  space_id: number
+  name: string
+  kind: IngredientKind
+  unit: string
+  usage_count: number
+}
+
 export interface UnitOption {
   id: number
   space_id: number

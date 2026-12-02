@@ -182,6 +182,16 @@ type IngredientSuggestion struct {
 	Unit string `json:"unit"`
 }
 
+// Ingredient represents a canonical ingredient or seasoning in a space's catalog.
+type Ingredient struct {
+	ID         int64  `json:"id"`
+	SpaceID    int64  `json:"space_id"`
+	Name       string `json:"name"`
+	Kind       string `json:"kind"` // ingredient | seasoning
+	Unit       string `json:"unit"`
+	UsageCount int    `json:"usage_count"`
+}
+
 // Unit represents a selectable ingredient/seasoning measurement unit.
 type Unit struct {
 	ID      int64  `json:"id"`

@@ -36,17 +36,23 @@ func AggregateGroceries(items []model.PlanItem, checks map[string]bool) []model.
 			if kind != model.KindSeasoning {
 				kind = model.KindIngredient
 			}
-			key := kind + ":" + strings.ToLower(name)
-			b, ok := buckets[key]
+			// Merge by normalized ingredient name so the same ingredient never appears twice
+			// even if legacy dishes tagged it under different kinds.
+			lowerName := strings.ToLower(name)
+			b, ok := buckets[lowerName]
 			if !ok {
 				b = &bucket{
-					key:      key,
+					key:      kind + ":" + lowerName,
 					name:     name,
 					kind:     kind,
 					unitSums: make(map[string]float64),
 					sources:  make([]model.GrocerySource, 0),
 				}
-				buckets[key] = b
+				buckets[lowerName] = b
+			} else if b.kind != model.KindIngredient && kind == model.KindIngredient {
+				// Prefer ingredient kind when a name appears as both ingredient and seasoning.
+				b.kind = model.KindIngredient
+				b.key = b.kind + ":" + lowerName
 			}
 
 			qty := round2(ing.Quantity * mult)
@@ -63,7 +69,7 @@ func AggregateGroceries(items []model.PlanItem, checks map[string]bool) []model.
 	}
 
 	out := make([]model.GroceryItem, 0, len(buckets))
-	for _, b := range buckets {
+	for lowerName, b := range buckets {
 		totals := make([]model.GroceryUnitTotal, 0, len(b.unitSums))
 		for u, q := range b.unitSums {
 			dispQty, dispUnit := formatDisplayUnit(q, u)
@@ -75,12 +81,13 @@ func AggregateGroceries(items []model.PlanItem, checks map[string]bool) []model.
 		sort.Slice(totals, func(i, j int) bool {
 			return totals[i].Unit < totals[j].Unit
 		})
+		checked := checks[b.key] || checks[model.KindIngredient+":"+lowerName] || checks[model.KindSeasoning+":"+lowerName]
 		out = append(out, model.GroceryItem{
 			Key:     b.key,
 			Name:    b.name,
 			Kind:    b.kind,
 			Totals:  totals,
-			Checked: checks[b.key],
+			Checked: checked,
 			Sources: b.sources,
 		})
 	}

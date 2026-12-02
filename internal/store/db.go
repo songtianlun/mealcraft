@@ -212,6 +212,19 @@ CREATE TABLE IF NOT EXISTS units (
 );
 
 CREATE INDEX IF NOT EXISTS idx_units_space_id ON units(space_id);
+
+CREATE TABLE IF NOT EXISTS ingredients (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	space_id INTEGER NOT NULL DEFAULT 0,
+	name TEXT NOT NULL,
+	kind TEXT NOT NULL DEFAULT 'ingredient',
+	unit TEXT NOT NULL DEFAULT 'g',
+	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	UNIQUE(space_id, name COLLATE NOCASE)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ingredients_space_id ON ingredients(space_id);
 `
 	if _, err := s.db.Exec(schema); err != nil {
 		return err
@@ -248,7 +261,10 @@ CREATE INDEX IF NOT EXISTS idx_units_space_id ON units(space_id);
 	if err := s.ensureSpacesBackfill(); err != nil {
 		return err
 	}
-	return s.ensureUnitsBackfill()
+	if err := s.ensureUnitsBackfill(); err != nil {
+		return err
+	}
+	return s.ensureIngredientsBackfill()
 }
 
 func (s *Store) ensureColumn(table, col, colDef string) error {

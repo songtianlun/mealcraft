@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Edit3, Eye, Plus, Search, Sparkles, Trash2, UtensilsCrossed } from 'lucide-react'
+import { Edit3, Eye, Plus, Search, Sparkles, Trash2, UtensilsCrossed, X } from 'lucide-react'
 import { api } from '../api/client'
 import { DishModal } from '../components/DishModal'
 import {
@@ -8,7 +8,7 @@ import {
   canEditSpace,
   formatQty,
   type Dish,
-  type IngredientSuggestion,
+  type IngredientOption,
   type Space,
   type UnitOption,
 } from '../types'
@@ -20,10 +20,11 @@ interface DishesPageProps {
 
 export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
   const [dishes, setDishes] = useState<Dish[]>([])
-  const [suggestions, setSuggestions] = useState<IngredientSuggestion[]>([])
+  const [ingredients, setIngredients] = useState<IngredientOption[]>([])
   const [units, setUnits] = useState<UnitOption[]>([])
   const [loading, setLoading] = useState(true)
   const [seeding, setSeeding] = useState(false)
+  const [showSeedConfirm, setShowSeedConfirm] = useState(false)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('全部')
   const [editing, setEditing] = useState<Dish | null>(null)
@@ -31,17 +32,18 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
   const [notice, setNotice] = useState('')
 
   const writable = canEditSpace(currentSpace)
+  const canShowImport = writable && !loading && dishes.length === 0
 
   async function load() {
     setLoading(true)
     try {
-      const [dRes, sRes, uRes] = await Promise.all([
+      const [dRes, iRes, uRes] = await Promise.all([
         api.listDishes(),
-        api.ingredientSuggestions(),
+        api.listIngredients(),
         api.listUnits(),
       ])
       setDishes(dRes.dishes || [])
-      setSuggestions(sRes.suggestions || [])
+      setIngredients(iRes.ingredients || [])
       setUnits(uRes.units || [])
     } finally {
       setLoading(false)
@@ -88,11 +90,12 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
     onDishesChanged?.()
   }
 
-  async function handleSeedSamples() {
+  async function handleConfirmSeedSamples() {
     setSeeding(true)
     setNotice('')
     try {
       const res = await api.seedSampleDishes()
+      setShowSeedConfirm(false)
       await load()
       onDishesChanged?.()
       setNotice(res.added > 0 ? `已导入 ${res.added} 道经典家常菜` : '示例菜品均已在当前空间中')
@@ -117,15 +120,17 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
         {/* Desktop actions */}
         {writable && (
           <div className="hidden md:flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleSeedSamples}
-              disabled={seeding}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-white border border-stone-200 text-stone-700 hover:bg-stone-50 cursor-pointer"
-            >
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              {seeding ? '导入中...' : '导入示例家常菜'}
-            </button>
+            {canShowImport && (
+              <button
+                type="button"
+                onClick={() => setShowSeedConfirm(true)}
+                disabled={seeding}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-white border border-stone-200 text-stone-700 hover:bg-stone-50 cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4 text-amber-600" />
+                {seeding ? '导入中...' : '导入示例家常菜'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -301,15 +306,17 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
       {writable && (
         <div className="md:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-3 py-2 shadow-[0_-4px_14px_rgba(0,0,0,0.05)]">
           <div className="max-w-lg mx-auto flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleSeedSamples}
-              disabled={seeding}
-              className="h-11 px-3.5 rounded-xl text-xs font-medium bg-stone-100 text-stone-700 active:bg-stone-200 inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-            >
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              {seeding ? '导入中...' : '导入示例菜'}
-            </button>
+            {canShowImport && (
+              <button
+                type="button"
+                onClick={() => setShowSeedConfirm(true)}
+                disabled={seeding}
+                className="h-11 px-3.5 rounded-xl text-xs font-medium bg-stone-100 text-stone-700 active:bg-stone-200 inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4 text-amber-600" />
+                {seeding ? '导入中...' : '导入示例菜'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -325,10 +332,67 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
         </div>
       )}
 
+      {/* Confirm Seed Samples Modal */}
+      {showSeedConfirm && canShowImport && (
+        <div
+          onClick={() => !seeding && setShowSeedConfirm(false)}
+          className="fixed inset-0 z-50 bg-stone-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-stone-200 w-full sm:max-w-md p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-6 space-y-4"
+          >
+            <div className="w-10 h-1 rounded-full bg-stone-300 mx-auto sm:hidden" />
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-stone-900">确认导入示例家常菜？</h3>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    目标空间：{currentSpace?.name || '当前空间'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={seeding}
+                onClick={() => setShowSeedConfirm(false)}
+                className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-sm text-stone-600 leading-relaxed">
+              将向当前空菜品库一次性导入 10 道常见家常菜（如西红柿炒鸡蛋、蒜蓉西兰花、红烧排骨等）及对应的食材与调料。导入后可随时编辑或删除。
+            </p>
+            <div className="grid grid-cols-3 sm:flex sm:justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={seeding}
+                onClick={() => setShowSeedConfirm(false)}
+                className="h-11 sm:h-10 px-4 rounded-xl text-sm font-medium text-stone-600 bg-stone-100 sm:bg-transparent hover:bg-stone-200 sm:hover:bg-stone-100 cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                disabled={seeding}
+                onClick={() => void handleConfirmSeedSamples()}
+                className="col-span-2 h-11 sm:h-10 px-5 rounded-xl text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 shadow-xs cursor-pointer"
+              >
+                {seeding ? '正在导入...' : '确认导入 10 道示例菜'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showModal && writable && (
         <DishModal
           initial={editing}
-          suggestions={suggestions}
+          ingredients={ingredients}
           units={units}
           onCreateUnit={handleCreateUnit}
           onClose={() => {

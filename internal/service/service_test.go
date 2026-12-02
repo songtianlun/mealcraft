@@ -112,3 +112,37 @@ func TestAggregateGroceries_NormalizesAndMergesUnits(t *testing.T) {
 		t.Errorf("expected 1.02 L oil, got %+v", oil.Totals)
 	}
 }
+
+func TestAggregateGroceries_MergesSameNameAcrossKinds(t *testing.T) {
+	items := []model.PlanItem{
+		{
+			DayOfWeek: 1,
+			MealType:  model.MealDinner,
+			DishName:  "葱烧豆腐",
+			Servings:  1,
+			Ingredients: []model.DishIngredient{
+				{Name: "葱", Kind: model.KindIngredient, Quantity: 10, Unit: "g"},
+			},
+		},
+		{
+			DayOfWeek: 2,
+			MealType:  model.MealDinner,
+			DishName:  "清蒸鲈鱼",
+			Servings:  1,
+			Ingredients: []model.DishIngredient{
+				{Name: "葱", Kind: model.KindSeasoning, Quantity: 15, Unit: "g"},
+			},
+		},
+	}
+
+	groceries := AggregateGroceries(items, nil)
+	if len(groceries) != 1 {
+		t.Fatalf("expected 1 merged grocery item for 葱, got %+v", groceries)
+	}
+	if groceries[0].Name != "葱" || groceries[0].Kind != model.KindIngredient {
+		t.Fatalf("expected merged 葱 as ingredient, got %+v", groceries[0])
+	}
+	if len(groceries[0].Totals) != 1 || groceries[0].Totals[0].Quantity != 25 || groceries[0].Totals[0].Unit != "g" {
+		t.Fatalf("expected 25 g total, got %+v", groceries[0].Totals)
+	}
+}

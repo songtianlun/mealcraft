@@ -91,6 +91,11 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/units", s.requireAuth(s.handleCreateUnit))
 	s.mux.HandleFunc("DELETE /api/units/{id}", s.requireAuth(s.handleDeleteUnit))
 
+	// Ingredients catalog endpoints (scoped to active space)
+	s.mux.HandleFunc("GET /api/ingredients", s.requireAuth(s.handleListIngredients))
+	s.mux.HandleFunc("POST /api/ingredients", s.requireAuth(s.handleCreateIngredient))
+	s.mux.HandleFunc("DELETE /api/ingredients/{id}", s.requireAuth(s.handleDeleteIngredient))
+
 	// Dish catalog endpoints (scoped to active space)
 	s.mux.HandleFunc("GET /api/dishes", s.requireAuth(s.handleListDishes))
 	s.mux.HandleFunc("POST /api/dishes", s.requireAuth(s.handleCreateDish))

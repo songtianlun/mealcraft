@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Check, Plus, Trash2, X } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { Check, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import {
   ALL_MEALS,
   COMMON_UNITS,
@@ -8,16 +8,17 @@ import {
   type Dish,
   type DishIngredient,
   type IngredientKind,
-  type IngredientSuggestion,
+  type IngredientOption,
   type MealType,
   type UnitOption,
 } from '../types'
+import { IngredientCombobox } from './IngredientCombobox'
 
 const ADD_CUSTOM_UNIT_VALUE = '__add_custom_unit__'
 
 interface DishModalProps {
   initial?: Dish | null
-  suggestions: IngredientSuggestion[]
+  ingredients: IngredientOption[]
   units: UnitOption[]
   onCreateUnit: (name: string) => Promise<UnitOption>
   onClose: () => void
@@ -27,21 +28,35 @@ interface DishModalProps {
 }
 
 interface IngredientRow {
+  key: number
   name: string
   kind: IngredientKind
   quantity: string
   unit: string
   note: string
+  legacyUnit?: string
 }
 
 export function DishModal({
   initial,
-  suggestions,
+  ingredients,
   units,
   onCreateUnit,
   onClose,
   onSave,
 }: DishModalProps) {
+  const nextRowKey = useRef(1)
+  const allocKey = () => nextRowKey.current++
+
+  const catalogByLower = useMemo(() => {
+    const m = new Map<string, IngredientOption>()
+    for (const item of ingredients) {
+      const k = item.name.trim().toLowerCase()
+      if (k && !m.has(k)) m.set(k, item)
+    }
+    return m
+  }, [ingredients])
+
   const [name, setName] = useState(initial?.name ?? '')
   const [category, setCategory] = useState(initial?.category ?? '半荤半素')
   const [mealTypes, setMealTypes] = useState<MealType[]>(
@@ -50,24 +65,34 @@ export function DishModal({
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [rows, setRows] = useState<IngredientRow[]>(() => {
     if (initial?.ingredients?.length) {
-      return initial.ingredients.map((i) => ({
-        name: i.name,
-        kind: i.kind,
-        quantity: i.quantity ? String(i.quantity) : '',
-        unit: i.unit || 'g',
-        note: i.note || '',
-      }))
+      return initial.ingredients.map((i) => {
+        const match = catalogByLower.get(i.name.trim().toLowerCase())
+        const existingUnit = (i.unit || '').trim()
+        const legacyUnit =
+          match && existingUnit && existingUnit !== match.unit ? existingUnit : undefined
+        return {
+          key: allocKey(),
+          name: match ? match.name : i.name,
+          kind: match ? match.kind : i.kind,
+          quantity: i.quantity ? String(i.quantity) : '',
+          unit: legacyUnit ?? match?.unit ?? (existingUnit || 'g'),
+          note: i.note || '',
+          legacyUnit,
+        }
+      })
     }
     return [
-      { name: '', kind: 'ingredient', quantity: '', unit: 'g', note: '' },
-      { name: '', kind: 'seasoning', quantity: '', unit: '勺', note: '' },
+      { key: allocKey(), name: '', kind: 'ingredient', quantity: '', unit: 'g', note: '' },
+      { key: allocKey(), name: '', kind: 'seasoning', quantity: '', unit: '勺', note: '' },
     ]
   })
+  const [focusRowKey, setFocusRowKey] = useState<number | null>(null)
+  const [mergeNotice, setMergeNotice] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  // Inline custom unit creation state
-  const [addingUnitForRow, setAddingUnitForRow] = useState<number | null>(null)
+  // Inline custom unit creation state (only used for newly created custom ingredients)
+  const [addingUnitForKey, setAddingUnitForKey] = useState<number | null>(null)
   const [customUnitName, setCustomUnitName] = useState('')
   const [addingUnitBusy, setAddingUnitBusy] = useState(false)
 
@@ -80,37 +105,115 @@ export function DishModal({
     return Array.from(set)
   }, [units, rows])
 
+  const usedLowerNames = useMemo(() => {
+    const set = new Set<string>()
+    for (const r of rows) {
+      const k = r.name.trim().toLowerCase()
+      if (k) set.add(k)
+    }
+    return set
+  }, [rows])
+
+  function flashMergeNotice(msg: string) {
+    setMergeNotice(msg)
+    window.setTimeout(() => {
+      setMergeNotice((cur) => (cur === msg ? '' : cur))
+    }, 2800)
+  }
+
   function toggleMeal(m: MealType) {
     setMealTypes((prev) =>
       prev.includes(m) ? (prev.length > 1 ? prev.filter((x) => x !== m) : prev) : [...prev, m]
     )
   }
 
-  function updateRow(idx: number, patch: Partial<IngredientRow>) {
-    setRows((prev) =>
-      prev.map((r, i) => {
-        if (i !== idx) return r
-        const next = { ...r, ...patch }
-        if (patch.name !== undefined) {
-          const match = suggestions.find((s) => s.name === patch.name)
-          if (match) {
-            next.kind = match.kind
-            if (!r.quantity && match.unit) next.unit = match.unit
-          }
-        }
-        return next
-      })
-    )
+  function updateRowByKey(rowKey: number, updater: (r: IngredientRow) => IngredientRow) {
+    setRows((prev) => prev.map((r) => (r.key === rowKey ? updater(r) : r)))
   }
 
-  function handleUnitSelect(idx: number, value: string) {
+  function handleNameTextChange(rowKey: number, text: string) {
+    const match = catalogByLower.get(text.trim().toLowerCase())
+    updateRowByKey(rowKey, (r) => {
+      if (match) {
+        return {
+          ...r,
+          name: match.name,
+          kind: match.kind,
+          unit: match.unit,
+          legacyUnit: undefined,
+        }
+      }
+      return {
+        ...r,
+        name: text,
+        legacyUnit: undefined,
+      }
+    })
+  }
+
+  function handleSelectExisting(rowKey: number, item: IngredientOption) {
+    const lower = item.name.trim().toLowerCase()
+    setRows((prev) => {
+      const current = prev.find((r) => r.key === rowKey)
+      const duplicate = prev.find(
+        (r) => r.key !== rowKey && r.name.trim().toLowerCase() === lower
+      )
+      if (duplicate && current) {
+        const curQty = parseFloat(current.quantity) || 0
+        const dupQty = parseFloat(duplicate.quantity) || 0
+        const combined = Math.round((dupQty + curQty) * 100) / 100
+        flashMergeNotice(`「${item.name}」已在配料中，已自动合并`)
+        return prev
+          .filter((r) => r.key !== rowKey)
+          .map((r) =>
+            r.key === duplicate.key
+              ? {
+                  ...r,
+                  name: item.name,
+                  kind: item.kind,
+                  unit: item.unit,
+                  legacyUnit: undefined,
+                  quantity: combined > 0 ? String(combined) : r.quantity,
+                }
+              : r
+          )
+      }
+      return prev.map((r) =>
+        r.key === rowKey
+          ? {
+              ...r,
+              name: item.name,
+              kind: item.kind,
+              unit: item.unit,
+              legacyUnit: undefined,
+            }
+          : r
+      )
+    })
+    if (addingUnitForKey === rowKey) {
+      setAddingUnitForKey(null)
+      setCustomUnitName('')
+    }
+  }
+
+  function handleSelectCreateNew(rowKey: number, rawName: string) {
+    const trimmed = rawName.trim()
+    updateRowByKey(rowKey, (r) => ({
+      ...r,
+      name: trimmed,
+      unit: r.unit || (r.kind === 'seasoning' ? '勺' : 'g'),
+      legacyUnit: undefined,
+    }))
+  }
+
+  function handleUnitSelect(rowKey: number, value: string) {
     if (value === ADD_CUSTOM_UNIT_VALUE) {
-      setAddingUnitForRow(idx)
+      setAddingUnitForKey(rowKey)
       setCustomUnitName('')
       setError('')
       return
     }
-    updateRow(idx, { unit: value })
+    updateRowByKey(rowKey, (r) => ({ ...r, unit: value, legacyUnit: undefined }))
   }
 
   async function handleConfirmAddUnit() {
@@ -123,10 +226,14 @@ export function DishModal({
     setError('')
     try {
       const created = await onCreateUnit(trimmed)
-      if (addingUnitForRow !== null) {
-        updateRow(addingUnitForRow, { unit: created.name })
+      if (addingUnitForKey !== null) {
+        updateRowByKey(addingUnitForKey, (r) => ({
+          ...r,
+          unit: created.name,
+          legacyUnit: undefined,
+        }))
       }
-      setAddingUnitForRow(null)
+      setAddingUnitForKey(null)
       setCustomUnitName('')
     } catch (err) {
       setError(err instanceof Error ? err.message : '新增单位失败')
@@ -136,18 +243,20 @@ export function DishModal({
   }
 
   function addRow(kind: IngredientKind) {
+    const key = allocKey()
     setRows((prev) => [
       ...prev,
-      { name: '', kind, quantity: '', unit: kind === 'seasoning' ? '勺' : 'g', note: '' },
+      { key, name: '', kind, quantity: '', unit: kind === 'seasoning' ? '勺' : 'g', note: '' },
     ])
+    setFocusRowKey(key)
   }
 
-  function removeRow(idx: number) {
-    if (addingUnitForRow === idx) {
-      setAddingUnitForRow(null)
+  function removeRow(rowKey: number) {
+    if (addingUnitForKey === rowKey) {
+      setAddingUnitForKey(null)
       setCustomUnitName('')
     }
-    setRows((prev) => prev.filter((_, i) => i !== idx))
+    setRows((prev) => prev.filter((r) => r.key !== rowKey))
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -157,15 +266,42 @@ export function DishModal({
       setError('请输入菜品名称')
       return
     }
-    const ingredients: DishIngredient[] = rows
-      .filter((r) => r.name.trim() !== '')
-      .map((r) => ({
-        name: r.name.trim(),
-        kind: r.kind,
-        quantity: parseFloat(r.quantity) || 0,
-        unit: r.unit.trim() || '适量',
-        note: r.note.trim(),
-      }))
+
+    // Resolve canonical values and auto-merge duplicate ingredients within the same dish.
+    const merged: DishIngredient[] = []
+    const mergeIdx = new Map<string, number>()
+
+    for (const r of rows) {
+      const trimmedName = r.name.trim()
+      if (!trimmedName) continue
+      const match = catalogByLower.get(trimmedName.toLowerCase())
+      const finalName = match ? match.name : trimmedName
+      const finalKind = match ? match.kind : r.kind
+      const finalUnit = match ? (r.legacyUnit || match.unit) : (r.unit.trim() || '适量')
+      const qty = parseFloat(r.quantity) || 0
+      const note = r.note.trim()
+
+      const mergeKey = `${finalName.toLowerCase()}\u0000${finalUnit.toLowerCase()}`
+      const existingIndex = mergeIdx.get(mergeKey)
+      if (existingIndex !== undefined) {
+        merged[existingIndex].quantity =
+          Math.round((merged[existingIndex].quantity + qty) * 100) / 100
+        if (note && !merged[existingIndex].note?.includes(note)) {
+          merged[existingIndex].note = merged[existingIndex].note
+            ? `${merged[existingIndex].note}；${note}`
+            : note
+        }
+      } else {
+        mergeIdx.set(mergeKey, merged.length)
+        merged.push({
+          name: finalName,
+          kind: finalKind,
+          quantity: qty,
+          unit: finalUnit,
+          note,
+        })
+      }
+    }
 
     setSaving(true)
     try {
@@ -174,7 +310,7 @@ export function DishModal({
         category,
         meal_types: mealTypes,
         notes: notes.trim(),
-        ingredients,
+        ingredients: merged,
       })
       onClose()
     } catch (err) {
@@ -261,130 +397,236 @@ export function DishModal({
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-stone-700">所需食材与调料</label>
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between mb-1.5">
+              <div>
+                <label className="text-sm font-medium text-stone-700">所需食材与调料</label>
+                <p className="text-[11px] text-stone-400 mt-0.5">
+                  从下拉选择已有原料自动复用单位与分类；输入新名称将自动创建
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => addRow('ingredient')}
-                  className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 active:bg-emerald-200 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 active:bg-emerald-200 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> 加食材
                 </button>
                 <button
                   type="button"
                   onClick={() => addRow('seasoning')}
-                  className="inline-flex items-center gap-1 text-xs font-medium px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 hover:bg-amber-100 active:bg-amber-200 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-xl bg-amber-50 text-amber-800 hover:bg-amber-100 active:bg-amber-200 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" /> 加调料
                 </button>
               </div>
             </div>
 
-            <datalist id="ingredient-suggestions">
-              {suggestions.map((s) => (
-                <option key={`${s.kind}:${s.name}`} value={s.name} />
-              ))}
-            </datalist>
+            {mergeNotice && (
+              <div className="mb-2 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-1.5">
+                <Check className="w-3.5 h-3.5 shrink-0" />
+                <span>{mergeNotice}</span>
+              </div>
+            )}
 
-            <div className="space-y-2.5">
-              {rows.map((row, idx) => (
-                <div
-                  key={idx}
-                  className="bg-stone-50/80 p-2.5 rounded-xl border border-stone-200/70 space-y-2"
-                >
-                  <div className="grid grid-cols-12 gap-2 items-center">
-                    <select
-                      value={row.kind}
-                      onChange={(e) => updateRow(idx, { kind: e.target.value as IngredientKind })}
-                      className="col-span-4 sm:col-span-2 h-10 sm:h-9 px-2 text-xs rounded-lg border border-stone-300 bg-white"
-                    >
-                      <option value="ingredient">食材</option>
-                      <option value="seasoning">调料</option>
-                    </select>
-                    <input
-                      type="text"
-                      list="ingredient-suggestions"
-                      placeholder="名称（如番茄、生抽）"
-                      value={row.name}
-                      onChange={(e) => updateRow(idx, { name: e.target.value })}
-                      className="col-span-8 sm:col-span-4 h-10 sm:h-9 px-2.5 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
-                    />
-                    <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      placeholder="用量"
-                      value={row.quantity}
-                      onChange={(e) => updateRow(idx, { quantity: e.target.value })}
-                      className="col-span-5 sm:col-span-2 h-10 sm:h-9 px-2.5 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
-                    />
-                    <select
-                      value={row.unit || '适量'}
-                      onChange={(e) => handleUnitSelect(idx, e.target.value)}
-                      aria-label="选择单位"
-                      className="col-span-5 sm:col-span-3 h-10 sm:h-9 px-2.5 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
-                    >
-                      {unitNames.map((u) => (
-                        <option key={u} value={u}>
-                          {u}
-                        </option>
-                      ))}
-                      <option value={ADD_CUSTOM_UNIT_VALUE}>+ 新增单位...</option>
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => removeRow(idx)}
-                      title="移除"
-                      className="col-span-2 sm:col-span-1 h-10 sm:h-9 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+            <div className="space-y-2">
+              {rows.map((row) => {
+                const trimmedName = row.name.trim()
+                const matched = trimmedName
+                  ? catalogByLower.get(trimmedName.toLowerCase())
+                  : undefined
+                const isCustomNew = trimmedName.length > 0 && !matched
+                const effectiveKind: IngredientKind = matched ? matched.kind : row.kind
+                const displayedUnit = matched
+                  ? row.legacyUnit || matched.unit
+                  : ''
 
-                  {/* Inline custom unit creator for this row */}
-                  {addingUnitForRow === idx && (
-                    <div className="flex items-center gap-2 pt-1.5 border-t border-stone-200/70">
-                      <input
-                        type="text"
-                        autoFocus
-                        maxLength={20}
-                        placeholder="输入新单位（如：颗、袋、两、小碗）"
-                        value={customUnitName}
-                        onChange={(e) => setCustomUnitName(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault()
-                            void handleConfirmAddUnit()
-                          } else if (e.key === 'Escape') {
-                            setAddingUnitForRow(null)
+                return (
+                  <div
+                    key={row.key}
+                    className={`p-2.5 rounded-xl border space-y-2 transition ${
+                      isCustomNew
+                        ? 'bg-amber-50/40 border-amber-200/80'
+                        : 'bg-stone-50/80 border-stone-200/70'
+                    }`}
+                  >
+                    {/* Main row: kind badge + ingredient combobox + quantity + direct unit + delete */}
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                      <div className="flex items-center gap-2 w-full sm:flex-1 min-w-0">
+                        <span
+                          className={`h-10 sm:h-9 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center shrink-0 select-none ${
+                            effectiveKind === 'seasoning'
+                              ? 'bg-amber-100/90 text-amber-800'
+                              : 'bg-emerald-100/90 text-emerald-800'
+                          }`}
+                        >
+                          {effectiveKind === 'seasoning' ? '料' : '菜'}
+                        </span>
+
+                        <IngredientCombobox
+                          value={row.name}
+                          preferredKind={row.kind}
+                          options={ingredients}
+                          usedLowerNames={usedLowerNames}
+                          autoFocus={focusRowKey === row.key}
+                          placeholder={
+                            row.kind === 'seasoning'
+                              ? '选择或输入调料（如生抽、盐）'
+                              : '选择或输入食材（如猪肉、鸡蛋）'
                           }
-                        }}
-                        className="flex-1 h-9 px-3 text-sm rounded-lg border border-amber-400 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30"
-                      />
-                      <button
-                        type="button"
-                        disabled={addingUnitBusy}
-                        onClick={() => void handleConfirmAddUnit()}
-                        className="h-9 px-3 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 disabled:opacity-50 inline-flex items-center gap-1 shrink-0 cursor-pointer"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        {addingUnitBusy ? '保存中' : '添加'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAddingUnitForRow(null)
-                          setCustomUnitName('')
-                        }}
-                        className="h-9 px-2.5 rounded-lg bg-stone-200/80 text-stone-600 text-xs font-medium hover:bg-stone-300/80 shrink-0 cursor-pointer"
-                      >
-                        取消
-                      </button>
+                          onChangeText={(text) => handleNameTextChange(row.key, text)}
+                          onSelectExisting={(item) => handleSelectExisting(row.key, item)}
+                          onSelectCreateNew={(newName) => handleSelectCreateNew(row.key, newName)}
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-2 w-full sm:w-auto sm:shrink-0">
+                        <input
+                          type="number"
+                          step="any"
+                          min="0"
+                          placeholder="用量"
+                          value={row.quantity}
+                          onChange={(e) =>
+                            updateRowByKey(row.key, (r) => ({ ...r, quantity: e.target.value }))
+                          }
+                          className="flex-1 sm:w-20 sm:flex-none h-10 sm:h-9 px-2.5 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                        />
+
+                        {/* Existing ingredient: directly display canonical unit without a dropdown */}
+                        {matched ? (
+                          <span
+                            title="已绑定原料默认单位"
+                            className="h-10 sm:h-9 min-w-[3.25rem] px-2.5 rounded-lg bg-white border border-stone-200 text-sm font-medium text-stone-700 inline-flex items-center justify-center shrink-0"
+                          >
+                            {displayedUnit}
+                          </span>
+                        ) : !isCustomNew ? (
+                          <span className="h-10 sm:h-9 min-w-[3.25rem] px-2.5 rounded-lg bg-stone-100/80 text-xs text-stone-400 inline-flex items-center justify-center shrink-0">
+                            单位
+                          </span>
+                        ) : null}
+
+                        <button
+                          type="button"
+                          onClick={() => removeRow(row.key)}
+                          title="移除"
+                          className="h-10 sm:h-9 w-9 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center shrink-0 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                  )}
-                </div>
-              ))}
+
+                    {/* Legacy unit mismatch helper (only when editing old dishes with inconsistent unit) */}
+                    {matched && row.legacyUnit && row.legacyUnit !== matched.unit && (
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-stone-200/70 text-[11px] text-stone-500">
+                        <span>
+                          原料库中「{matched.name}」的统一单位为 <b>{matched.unit}</b>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateRowByKey(row.key, (r) => ({
+                              ...r,
+                              unit: matched.unit,
+                              legacyUnit: undefined,
+                            }))
+                          }
+                          className="text-amber-700 font-medium hover:underline shrink-0 cursor-pointer"
+                        >
+                          统一为 {matched.unit}
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Custom new ingredient controls: only choose kind & unit when creating a brand new ingredient */}
+                    {isCustomNew && (
+                      <div className="pt-2 border-t border-amber-200/70 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">
+                            <Sparkles className="w-3 h-3" />
+                            新原料·保存时自动创建
+                          </span>
+
+                          <div className="flex items-center gap-2 ml-auto w-full sm:w-auto">
+                            <select
+                              value={row.kind}
+                              aria-label="选择新原料分类"
+                              onChange={(e) => {
+                                const nextKind = e.target.value as IngredientKind
+                                updateRowByKey(row.key, (r) => ({
+                                  ...r,
+                                  kind: nextKind,
+                                }))
+                              }}
+                              className="flex-1 sm:flex-none h-9 px-2.5 text-xs rounded-lg border border-amber-300 bg-white focus:outline-none focus:border-amber-500"
+                            >
+                              <option value="ingredient">食材</option>
+                              <option value="seasoning">调料</option>
+                            </select>
+
+                            <select
+                              value={row.unit || '适量'}
+                              aria-label="选择新原料单位"
+                              onChange={(e) => handleUnitSelect(row.key, e.target.value)}
+                              className="flex-1 sm:w-28 sm:flex-none h-9 px-2.5 text-xs rounded-lg border border-amber-300 bg-white focus:outline-none focus:border-amber-500"
+                            >
+                              {unitNames.map((u) => (
+                                <option key={u} value={u}>
+                                  {u}
+                                </option>
+                              ))}
+                              <option value={ADD_CUSTOM_UNIT_VALUE}>+ 新增单位...</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        {addingUnitForKey === row.key && (
+                          <div className="flex items-center gap-2 pt-1.5 border-t border-amber-200/60">
+                            <input
+                              type="text"
+                              autoFocus
+                              maxLength={20}
+                              placeholder="输入新单位（如：颗、袋、两、小碗）"
+                              value={customUnitName}
+                              onChange={(e) => setCustomUnitName(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault()
+                                  void handleConfirmAddUnit()
+                                } else if (e.key === 'Escape') {
+                                  setAddingUnitForKey(null)
+                                }
+                              }}
+                              className="flex-1 h-9 px-3 text-sm rounded-lg border border-amber-400 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                            />
+                            <button
+                              type="button"
+                              disabled={addingUnitBusy}
+                              onClick={() => void handleConfirmAddUnit()}
+                              className="h-9 px-3 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 disabled:opacity-50 inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              {addingUnitBusy ? '保存中' : '添加'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAddingUnitForKey(null)
+                                setCustomUnitName('')
+                              }}
+                              className="h-9 px-2.5 rounded-lg bg-stone-200/80 text-stone-600 text-xs font-medium hover:bg-stone-300/80 shrink-0 cursor-pointer"
+                            >
+                              取消
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
               {rows.length === 0 && (
                 <p className="text-xs text-stone-400 text-center py-3">
                   点击上方按钮添加食材或调料，方便规划后自动汇总采买量
