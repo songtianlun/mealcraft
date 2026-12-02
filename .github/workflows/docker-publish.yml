@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+      - 'release/**'
+      - 'devel/**'
+      - 'dev/**'
     tags:
       - 'v*'
   workflow_dispatch:
@@ -22,6 +25,7 @@ jobs:
     outputs:
       version: ${{ steps.meta.outputs.version }}
       tags: ${{ steps.meta.outputs.tags }}
+      keel_tag: ${{ steps.meta.outputs.keel_tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,11 +40,14 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             TAG_VER=${GITHUB_REF#refs/tags/}
             TAGS="${TAG_VER},latest"
+            KEEL_TAG="${TAG_VER}"
           else
-            TAGS="latest,sha-${SHORT_SHA}"
+            TAGS="devel,latest,sha-${SHORT_SHA}"
+            KEEL_TAG="devel"
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
+          echo "keel_tag=${KEEL_TAG}" >> "$GITHUB_OUTPUT"
 
   build:
     needs: prepare
@@ -122,12 +129,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create and push multi-arch manifest
+        id: manifest
         env:
           TAGS: ${{ needs.prepare.outputs.tags }}
         run: |
           set -euo pipefail
           REPO_LOWER=$(echo "${IMAGE_NAME}" | tr '[:upper:]' '[:lower:]')
           FULL_IMAGE="${REGISTRY}/${REPO_LOWER}"
+          echo "full_image=${FULL_IMAGE}" >> "$GITHUB_OUTPUT"
           tag_args=()
           IFS=',' read -ra tag_list <<< "${TAGS}"
           for t in "${tag_list[@]}"; do
@@ -139,3 +148,12 @@ jobs:
           done
           docker buildx imagetools create "${tag_args[@]}" "${digest_args[@]}"
           docker buildx imagetools inspect "${FULL_IMAGE}:${tag_list[0]}"
+
+      - name: Notify Keel
+        env:
+          FULL_IMAGE: ${{ steps.manifest.outputs.full_image }}
+          KEEL_TAG: ${{ needs.prepare.outputs.keel_tag }}
+        run: |
+          curl -fsSL -X POST 'https://keel.skybyte.me/v1/webhooks/native' \
+            -H 'Content-Type: application/json' \
+            -d "{\"name\":\"${FULL_IMAGE}\",\"tag\":\"${KEEL_TAG}\"}"

@@ -11,11 +11,13 @@ import {
   Eye,
   Plus,
   RefreshCw,
+  Share2,
   ShoppingBasket,
   Trash2,
   X,
 } from 'lucide-react'
 import { api } from '../api/client'
+import { SharePlanModal } from '../components/SharePlanModal'
 import {
   ALL_MEALS,
   DAY_LABELS,
@@ -74,6 +76,7 @@ export function PlanDetailPage({
   const [groceryFilter, setGroceryFilter] = useState<GroceryFilter>('all')
   const [mobileTab, setMobileTab] = useState<'menu' | 'shopping'>('menu')
   const [mobileDayFilter, setMobileDayFilter] = useState<number | 'all'>('all')
+  const [showShareModal, setShowShareModal] = useState(false)
   const [error, setError] = useState('')
 
   async function load() {
@@ -338,6 +341,14 @@ export function PlanDetailPage({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowShareModal(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200/80 transition cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            分享图片
+          </button>
           {!editableDraft && (
             <button
               type="button"
@@ -425,16 +436,27 @@ export function PlanDetailPage({
             </div>
           </div>
 
-          {canEdit && (
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
-              onClick={handleDeletePlan}
-              title="删除"
-              className="p-2 rounded-xl text-stone-400 active:text-red-600 active:bg-red-50 shrink-0 cursor-pointer"
+              onClick={() => setShowShareModal(true)}
+              title="生成共享图片"
+              className="h-8 px-2.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200/80 active:bg-amber-100 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
             >
-              <Trash2 className="w-4 h-4" />
+              <Share2 className="w-3.5 h-3.5" />
+              分享图
             </button>
-          )}
+            {canEdit && (
+              <button
+                type="button"
+                onClick={handleDeletePlan}
+                title="删除"
+                className="p-2 rounded-xl text-stone-400 active:text-red-600 active:bg-red-50 shrink-0 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Mobile Segmented Tab Switch: Menu vs Shopping List */}
@@ -1023,6 +1045,14 @@ export function PlanDetailPage({
               )}
               <button
                 type="button"
+                onClick={() => setShowShareModal(true)}
+                className="h-10 px-3 rounded-xl text-xs font-medium bg-stone-100 text-stone-700 active:bg-stone-200 inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <Share2 className="w-3.5 h-3.5 text-amber-600" />
+                分享图
+              </button>
+              <button
+                type="button"
                 onClick={handleCopyShoppingList}
                 disabled={groceries.length === 0}
                 className="flex-1 h-10 px-4 rounded-xl text-sm font-semibold bg-stone-900 text-white active:bg-stone-800 disabled:opacity-40 inline-flex items-center justify-center gap-1.5 cursor-pointer"
@@ -1034,6 +1064,14 @@ export function PlanDetailPage({
           )}
         </div>
       </div>
+
+      {showShareModal && (
+        <SharePlanModal
+          plan={plan}
+          spaceName={spaceName}
+          onClose={() => setShowShareModal(false)}
+        />
+      )}
     </div>
   )
 }
