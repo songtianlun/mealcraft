@@ -153,7 +153,16 @@ jobs:
         env:
           FULL_IMAGE: ${{ steps.manifest.outputs.full_image }}
           KEEL_TAG: ${{ needs.prepare.outputs.keel_tag }}
+          KEEL_USER: ${{ secrets.KEEL_USER }}
+          KEEL_PASSWORD: ${{ secrets.KEEL_PASSWORD }}
         run: |
-          curl -fsSL -X POST 'https://keel.skybyte.me/v1/webhooks/native' \
-            -H 'Content-Type: application/json' \
-            -d "{\"name\":\"${FULL_IMAGE}\",\"tag\":\"${KEEL_TAG}\"}"
+          if [[ -z "${KEEL_USER}" || -z "${KEEL_PASSWORD}" ]]; then
+            echo "::notice::KEEL_USER / KEEL_PASSWORD secrets are not configured; skipping Keel webhook."
+            exit 0
+          fi
+          jq -n --arg name "$FULL_IMAGE" --arg tag "$KEEL_TAG" '{name: $name, tag: $tag}' | \
+            curl --fail-with-body --silent --show-error --retry 3 \
+              -u "${KEEL_USER}:${KEEL_PASSWORD}" \
+              -H 'Content-Type: application/json' \
+              --data @- \
+              'https://keel.skybyte.me/v1/webhooks/native'
