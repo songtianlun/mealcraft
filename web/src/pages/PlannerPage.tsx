@@ -27,6 +27,8 @@ const SHORT_DAYS = [
 interface PlannerPageProps {
   currentSpace: Space | null
   dishCount: number
+  selectedPlanId: number | null
+  onSelectPlan: (planId: number | null, options?: { replace?: boolean }) => void
   onGoToDishes: () => void
   onPlansChanged?: () => void
 }
@@ -34,12 +36,13 @@ interface PlannerPageProps {
 export function PlannerPage({
   currentSpace,
   dishCount,
+  selectedPlanId,
+  onSelectPlan,
   onGoToDishes,
   onPlansChanged,
 }: PlannerPageProps) {
   const [plans, setPlans] = useState<MealPlan[]>([])
   const [loading, setLoading] = useState(true)
-  const [selectedPlanId, setSelectedPlanId] = useState<number | null>(null)
   const [showCreate, setShowCreate] = useState(false)
 
   const writable = canEditSpace(currentSpace)
@@ -55,7 +58,6 @@ export function PlannerPage({
   }
 
   useEffect(() => {
-    setSelectedPlanId(null)
     void loadPlans()
   }, [currentSpace?.id])
 
@@ -67,7 +69,7 @@ export function PlannerPage({
     const res = await api.createPlan(payload)
     await loadPlans()
     onPlansChanged?.()
-    setSelectedPlanId(res.plan.id)
+    onSelectPlan(res.plan.id)
   }
 
   async function handleDelete(e: React.MouseEvent, plan: MealPlan) {
@@ -85,11 +87,11 @@ export function PlannerPage({
         canEdit={writable}
         spaceName={currentSpace?.name}
         onBack={() => {
-          setSelectedPlanId(null)
+          onSelectPlan(null)
           void loadPlans()
         }}
         onDeleted={() => {
-          setSelectedPlanId(null)
+          onSelectPlan(null, { replace: true })
           void loadPlans()
           onPlansChanged?.()
         }}
@@ -175,7 +177,7 @@ export function PlannerPage({
               return (
                 <div
                   key={plan.id}
-                  onClick={() => setSelectedPlanId(plan.id)}
+                  onClick={() => onSelectPlan(plan.id)}
                   className="group bg-white rounded-2xl border border-stone-200/90 hover:border-amber-300 hover:shadow-md transition cursor-pointer overflow-hidden flex flex-col justify-between"
                 >
                   <div
@@ -271,7 +273,7 @@ export function PlannerPage({
               return (
                 <div
                   key={plan.id}
-                  onClick={() => setSelectedPlanId(plan.id)}
+                  onClick={() => onSelectPlan(plan.id)}
                   className="bg-white rounded-2xl border border-stone-200/90 active:scale-[0.99] transition cursor-pointer overflow-hidden flex"
                 >
                   <div

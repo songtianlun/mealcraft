@@ -97,6 +97,15 @@ export function PlanDetailPage({
     void load()
   }, [planId])
 
+  useEffect(() => {
+    if (!plan?.title) return
+    const prev = document.title
+    document.title = `${plan.title} · MealCraft`
+    return () => {
+      document.title = prev
+    }
+  }, [plan?.title])
+
   const groupedByDay = useMemo(() => {
     if (!plan) return []
     const daySet = new Set<number>()

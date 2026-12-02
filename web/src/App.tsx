@@ -10,6 +10,33 @@ import type { AuthStatus, Space, SpaceInvitation, User } from './types'
 
 const PENDING_SPACE_INVITE_KEY = 'mealcraft_pending_space_invite'
 
+interface AppRoute {
+  tab: NavTab
+  planId: number | null
+}
+
+function parseRouteFromPath(pathname: string): AppRoute {
+  const clean = pathname.replace(/\/+$/, '') || '/'
+  const planMatch = clean.match(/^\/plans\/(\d+)$/)
+  if (planMatch) {
+    const id = Number(planMatch[1])
+    if (Number.isInteger(id) && id > 0) {
+      return { tab: 'planner', planId: id }
+    }
+  }
+  if (clean === '/dishes') return { tab: 'dishes', planId: null }
+  if (clean === '/spaces') return { tab: 'spaces', planId: null }
+  if (clean === '/admin') return { tab: 'admin', planId: null }
+  return { tab: 'planner', planId: null }
+}
+
+function routeToPath(route: AppRoute): string {
+  if (route.tab === 'planner') {
+    return route.planId !== null ? `/plans/${route.planId}` : '/'
+  }
+  return `/${route.tab}`
+}
+
 export default function App() {
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null)
   const [user, setUser] = useState<User | null>(null)
@@ -17,9 +44,38 @@ export default function App() {
   const [currentSpaceId, setCurrentSpaceId] = useState<number | null>(null)
   const [pendingInvitations, setPendingInvitations] = useState<SpaceInvitation[]>([])
   const [checking, setChecking] = useState(true)
-  const [activeTab, setActiveTab] = useState<NavTab>('planner')
+  const [route, setRoute] = useState<AppRoute>(() => parseRouteFromPath(window.location.pathname))
   const [dishCount, setDishCount] = useState<number>(0)
   const [banner, setBanner] = useState<string>('')
+
+  const activeTab = route.tab
+  const selectedPlanId = route.planId
+
+  const navigate = useCallback((next: AppRoute, options?: { replace?: boolean }) => {
+    const targetPath = routeToPath(next)
+    setRoute(next)
+    if (window.location.pathname !== targetPath || window.location.search !== '') {
+      if (options?.replace) {
+        window.history.replaceState({}, '', targetPath)
+      } else {
+        window.history.pushState({}, '', targetPath)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    function handlePopState() {
+      setRoute(parseRouteFromPath(window.location.pathname))
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  useEffect(() => {
+    if (user && activeTab === 'admin' && user.role !== 'admin') {
+      navigate({ tab: 'planner', planId: null }, { replace: true })
+    }
+  }, [user, activeTab, navigate])
 
   const currentSpace = useMemo(
     () => spaces.find((s) => s.id === currentSpaceId) || spaces[0] || null,
@@ -55,7 +111,7 @@ export default function App() {
     if (!code) return
     sessionStorage.removeItem(PENDING_SPACE_INVITE_KEY)
     if (urlCode) {
-      window.history.replaceState({}, '', '/')
+      window.history.replaceState({}, '', window.location.pathname || '/')
     }
     try {
       const res = await api.joinSpaceByCode(code)
@@ -100,6 +156,9 @@ export default function App() {
     const res = await api.setCurrentSpace(spaceId)
     setActiveSpaceId(res.current_space_id)
     setCurrentSpaceId(res.current_space_id)
+    if (route.planId !== null) {
+      navigate({ tab: 'planner', planId: null }, { replace: true })
+    }
     await loadSpaces()
   }
 
@@ -128,7 +187,6 @@ export default function App() {
         status={authStatus}
         onAuthenticated={async (u) => {
           setUser(u)
-          setActiveTab('planner')
           await consumePendingSpaceInvite()
           await loadSpaces()
         }}
@@ -143,7 +201,7 @@ export default function App() {
       currentSpace={currentSpace}
       pendingInviteCount={pendingInvitations.length}
       activeTab={activeTab}
-      onSelectTab={setActiveTab}
+      onSelectTab={(tab) => navigate({ tab, planId: null })}
       onSwitchSpace={handleSwitchSpace}
       onLogout={handleLogout}
     >
@@ -157,7 +215,9 @@ export default function App() {
         <PlannerPage
           currentSpace={currentSpace}
           dishCount={dishCount}
-          onGoToDishes={() => setActiveTab('dishes')}
+          selectedPlanId={selectedPlanId}
+          onSelectPlan={(planId, options) => navigate({ tab: 'planner', planId }, options)}
+          onGoToDishes={() => navigate({ tab: 'dishes', planId: null })}
           onPlansChanged={() => {
             void loadSpaces()
           }}
@@ -183,7 +243,7 @@ export default function App() {
             if (id !== currentSpaceId) {
               await handleSwitchSpace(id)
             }
-            setActiveTab('planner')
+            navigate({ tab: 'planner', planId: null })
           }}
         />
       )}
