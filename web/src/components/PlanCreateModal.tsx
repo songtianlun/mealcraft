@@ -17,7 +17,7 @@ function defaultTitle(): string {
   const now = new Date()
   const month = now.getMonth() + 1
   const day = now.getDate()
-  return `${month}月${day}日 周菜谱规划`
+  return `${month}月${day}日 周菜谱`
 }
 
 export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
@@ -144,25 +144,24 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
   const totalDishes = slots.reduce((sum, s) => sum + s.dish_count, 0)
 
   return (
-    <div className="fixed inset-0 z-50 bg-stone-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-stone-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4"
+    >
       <form
         onSubmit={handleSubmit}
-        className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-stone-200 w-full sm:max-w-3xl max-h-[92dvh] sm:max-h-[88vh] flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-stone-200 w-full sm:max-w-2xl max-h-[92dvh] sm:max-h-[90vh] flex flex-col overflow-hidden"
       >
         {/* Fixed Header */}
-        <div className="px-5 sm:px-6 pt-3 sm:pt-4 pb-3.5 border-b border-stone-100 shrink-0">
-          <div className="w-10 h-1 rounded-full bg-stone-300 mx-auto mb-3 sm:hidden" />
+        <div className="px-5 pt-3 sm:pt-4 pb-3 border-b border-stone-100 shrink-0">
+          <div className="w-10 h-1 rounded-full bg-stone-300 mx-auto mb-2.5 sm:hidden" />
           <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-semibold text-stone-900">新建菜谱规划</h2>
-              <p className="text-xs text-stone-500 mt-0.5">
-                勾选规划天数与每一顿饭，自动从菜品库填充并汇总采买食材
-              </p>
-            </div>
+            <h2 className="text-base sm:text-lg font-bold text-stone-900">新建菜谱规划</h2>
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer shrink-0"
+              className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
@@ -170,50 +169,150 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-            <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-stone-700 mb-1">规划名称</label>
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+          {/* Row 1: Title + Date + Default Dishes */}
+          <div className="grid grid-cols-12 gap-2.5">
+            <div className="col-span-12 sm:col-span-6">
+              <label className="block text-xs font-medium text-stone-600 mb-1">规划名称</label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="例如：本周采购菜单"
-                className="w-full h-11 sm:h-10 px-3.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+                className="w-full h-9 px-3 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-stone-700 mb-1">参考日期（可选）</label>
+            <div className="col-span-7 sm:col-span-4">
+              <label className="block text-xs font-medium text-stone-600 mb-1">参考日期</label>
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full h-11 sm:h-10 px-3 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+                className="w-full h-9 px-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
               />
+            </div>
+            <div className="col-span-5 sm:col-span-2">
+              <label className="block text-xs font-medium text-stone-600 mb-1">默认每顿</label>
+              <select
+                value={defaultDishes}
+                onChange={(e) => setDefaultDishes(Number(e.target.value))}
+                className="w-full h-9 px-2 rounded-xl border border-stone-300 bg-white text-sm text-stone-800"
+              >
+                {[1, 2, 3, 4].map((n) => (
+                  <option key={n} value={n}>
+                    {n} 道菜
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
-          {/* Step 1: Days multi-select + quick presets */}
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="text-sm font-medium text-stone-700">1. 选择规划天数（周一至周日）</label>
-              <div className="flex items-center gap-2 text-xs text-stone-500">
-                <span>默认每顿</span>
-                <select
-                  value={defaultDishes}
-                  onChange={(e) => setDefaultDishes(Number(e.target.value))}
-                  className="px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-stone-800"
-                >
-                  {[1, 2, 3, 4].map((n) => (
-                    <option key={n} value={n}>
-                      {n} 道菜
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+          {/* Quick Presets */}
+          <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <span className="text-[11px] text-stone-400 shrink-0">模板：</span>
+            <button
+              type="button"
+              onClick={() => applyPreset('weekday-dinner-weekend-lunch')}
+              className="text-xs px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200/70 shrink-0 cursor-pointer"
+            >
+              一~五晚餐 + 周末午餐
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset('weekday-dinner')}
+              className="text-xs px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200 shrink-0 cursor-pointer"
+            >
+              仅工作日晚餐
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset('all-lunch-dinner')}
+              className="text-xs px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200 shrink-0 cursor-pointer"
+            >
+              全周午+晚餐
+            </button>
+            <button
+              type="button"
+              onClick={() => applyPreset('all-three')}
+              className="text-xs px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200 shrink-0 cursor-pointer"
+            >
+              全周三餐
+            </button>
+          </div>
 
-            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+          {/* DESKTOP: True compact 2D matrix table (fits 7 days without scrolling!) */}
+          <div className="hidden sm:block border border-stone-200 rounded-xl overflow-hidden">
+            <div className="grid grid-cols-5 bg-stone-50 border-b border-stone-200 text-xs font-semibold text-stone-600">
+              <div className="px-3 py-2">星期</div>
+              {ALL_MEALS.map((m) => (
+                <div key={m} className="px-2 py-2 text-center">
+                  {MEAL_LABELS[m]}
+                </div>
+              ))}
+            </div>
+            <div className="divide-y divide-stone-100">
+              {[1, 2, 3, 4, 5, 6, 7].map((day) => {
+                const dayOn = selectedDays.has(day)
+                return (
+                  <div key={day} className="grid grid-cols-5 items-center bg-white hover:bg-stone-50/50">
+                    <button
+                      type="button"
+                      onClick={() => toggleDay(day)}
+                      className={`px-3 py-2 text-left text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
+                        dayOn ? 'text-amber-800' : 'text-stone-400'
+                      }`}
+                    >
+                      <span
+                        className={`w-2 h-2 rounded-full ${dayOn ? 'bg-amber-500' : 'bg-stone-200'}`}
+                      />
+                      {DAY_LABELS[day]}
+                    </button>
+                    {ALL_MEALS.map((meal) => {
+                      const count = matrix[slotKey(day, meal)] || 0
+                      const checked = count > 0
+                      return (
+                        <div key={meal} className="px-1.5 py-1.5 flex justify-center">
+                          {checked ? (
+                            <div className="inline-flex items-center gap-1 px-1.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-900">
+                              <button
+                                type="button"
+                                onClick={() => changeCount(day, meal, -1)}
+                                className="w-5 h-5 rounded bg-white border border-amber-200 flex items-center justify-center hover:bg-amber-100 cursor-pointer"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              <span className="text-xs font-bold w-4 text-center tabular-nums">
+                                {count}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => changeCount(day, meal, 1)}
+                                className="w-5 h-5 rounded bg-white border border-amber-200 flex items-center justify-center hover:bg-amber-100 cursor-pointer"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => toggleSlot(day, meal)}
+                              className="w-16 h-7 rounded-lg border border-dashed border-stone-200 text-[11px] text-stone-300 hover:border-amber-300 hover:text-amber-700 hover:bg-amber-50/40 transition cursor-pointer"
+                            >
+                              +
+                            </button>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* MOBILE: Compact day toggle strip + tight per-day rows */}
+          <div className="sm:hidden space-y-2.5">
+            <div className="grid grid-cols-7 gap-1">
               {[1, 2, 3, 4, 5, 6, 7].map((d) => {
                 const active = selectedDays.has(d)
                 return (
@@ -221,82 +320,37 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
                     key={d}
                     type="button"
                     onClick={() => toggleDay(d)}
-                    className={`h-11 sm:h-10 rounded-xl text-xs sm:text-sm font-medium transition active:scale-95 cursor-pointer ${
-                      active
-                        ? 'bg-amber-600 text-white shadow-xs'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                    className={`h-9 rounded-xl text-xs font-semibold transition active:scale-95 cursor-pointer ${
+                      active ? 'bg-amber-600 text-white' : 'bg-stone-100 text-stone-500'
                     }`}
                   >
-                    {DAY_LABELS[d]}
+                    {DAY_LABELS[d].slice(1)}
                   </button>
                 )
               })}
             </div>
 
-            <div className="flex flex-nowrap sm:flex-wrap items-center gap-2 overflow-x-auto no-scrollbar pt-0.5 pb-1">
-              <span className="text-xs text-stone-500 shrink-0">快捷：</span>
-              <button
-                type="button"
-                onClick={() => applyPreset('weekday-dinner-weekend-lunch')}
-                className="text-xs px-3 py-1.5 rounded-full bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200/70 shrink-0 cursor-pointer"
-              >
-                周一~五晚餐 + 周末午餐
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset('weekday-dinner')}
-                className="text-xs px-3 py-1.5 rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200 shrink-0 cursor-pointer"
-              >
-                仅工作日晚餐
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset('all-lunch-dinner')}
-                className="text-xs px-3 py-1.5 rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200 shrink-0 cursor-pointer"
-              >
-                全周午+晚餐
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset('all-three')}
-                className="text-xs px-3 py-1.5 rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200 shrink-0 cursor-pointer"
-              >
-                全周三餐
-              </button>
-            </div>
-          </div>
-
-          {/* Step 2: Per-day meal matrix */}
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-stone-700">
-              2. 勾选每一天的餐次与菜品数量
-            </label>
             <div className="border border-stone-200 rounded-xl overflow-hidden divide-y divide-stone-100">
               {[1, 2, 3, 4, 5, 6, 7].map((day) => (
-                <div
-                  key={day}
-                  className="px-3.5 py-3 sm:py-2.5 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 bg-white"
-                >
-                  <div className="w-12 font-semibold text-sm text-stone-800 shrink-0">
-                    {DAY_LABELS[day]}
-                  </div>
-                  <div className="flex-1 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div key={day} className="px-3 py-2 bg-white space-y-1.5">
+                  <div className="text-xs font-bold text-stone-700">{DAY_LABELS[day]}</div>
+                  <div className="grid grid-cols-2 gap-1.5">
                     {ALL_MEALS.map((meal) => {
                       const count = matrix[slotKey(day, meal)] || 0
                       const checked = count > 0
                       return (
                         <div
                           key={meal}
-                          className={`min-h-[42px] sm:min-h-[36px] rounded-xl sm:rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-1.5 transition ${
+                          className={`h-9 rounded-lg border px-2 flex items-center justify-between gap-1 ${
                             checked
-                              ? 'border-amber-400 bg-amber-50/70 text-amber-900'
+                              ? 'border-amber-400 bg-amber-50/80 text-amber-900'
                               : 'border-stone-200 bg-stone-50/40 text-stone-500'
                           }`}
                         >
                           <button
                             type="button"
                             onClick={() => toggleSlot(day, meal)}
-                            className="text-xs font-medium flex-1 text-left py-1 cursor-pointer"
+                            className="text-xs font-medium flex-1 text-left cursor-pointer"
                           >
                             {MEAL_LABELS[meal]}
                           </button>
@@ -305,26 +359,28 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
                               <button
                                 type="button"
                                 onClick={() => changeCount(day, meal, -1)}
-                                className="w-7 h-7 sm:w-5 sm:h-5 rounded-lg sm:rounded bg-white border border-amber-300 flex items-center justify-center active:bg-amber-100 cursor-pointer"
+                                className="w-6 h-6 rounded bg-white border border-amber-300 flex items-center justify-center active:bg-amber-100 cursor-pointer"
                               >
-                                <Minus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
+                                <Minus className="w-3 h-3" />
                               </button>
-                              <span className="text-xs font-semibold w-4 text-center">{count}</span>
+                              <span className="text-xs font-bold w-3.5 text-center tabular-nums">
+                                {count}
+                              </span>
                               <button
                                 type="button"
                                 onClick={() => changeCount(day, meal, 1)}
-                                className="w-7 h-7 sm:w-5 sm:h-5 rounded-lg sm:rounded bg-white border border-amber-300 flex items-center justify-center active:bg-amber-100 cursor-pointer"
+                                className="w-6 h-6 rounded bg-white border border-amber-300 flex items-center justify-center active:bg-amber-100 cursor-pointer"
                               >
-                                <Plus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
+                                <Plus className="w-3 h-3" />
                               </button>
                             </div>
                           ) : (
                             <button
                               type="button"
                               onClick={() => toggleSlot(day, meal)}
-                              className="text-xs text-stone-400 hover:text-amber-700 px-1 py-1 cursor-pointer"
+                              className="text-[11px] text-stone-400 px-1 cursor-pointer"
                             >
-                              +选
+                              +
                             </button>
                           )}
                         </div>
@@ -340,24 +396,24 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
         </div>
 
         {/* Fixed Bottom Footer */}
-        <div className="px-5 sm:px-6 pt-3 pb-[calc(0.85rem+env(safe-area-inset-bottom))] sm:py-4 border-t border-stone-100 bg-white shrink-0 space-y-2.5 sm:space-y-0 sm:flex sm:items-center sm:justify-between">
-          <div className="text-xs text-stone-500 text-center sm:text-left">
+        <div className="px-5 pt-2.5 pb-[calc(0.8rem+env(safe-area-inset-bottom))] sm:py-3.5 border-t border-stone-100 bg-white shrink-0 space-y-2 sm:space-y-0 sm:flex sm:items-center sm:justify-between">
+          <div className="text-xs text-stone-500 text-center sm:text-left tabular-nums">
             已选 <span className="font-semibold text-stone-800">{selectedDays.size}</span> 天 ·{' '}
-            <span className="font-semibold text-stone-800">{slots.length}</span> 顿饭 · 共{' '}
+            <span className="font-semibold text-stone-800">{slots.length}</span> 顿 · 共{' '}
             <span className="font-semibold text-amber-700">{totalDishes}</span> 道菜
           </div>
           <div className="grid grid-cols-3 sm:flex items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="h-11 sm:h-10 px-4 rounded-xl text-sm font-medium text-stone-600 bg-stone-100 sm:bg-transparent hover:bg-stone-200 sm:hover:bg-stone-100 cursor-pointer"
+              className="h-10 px-4 rounded-xl text-sm font-medium text-stone-600 bg-stone-100 sm:bg-transparent hover:bg-stone-200 sm:hover:bg-stone-100 cursor-pointer"
             >
               取消
             </button>
             <button
               type="submit"
               disabled={submitting || slots.length === 0}
-              className="col-span-2 inline-flex items-center justify-center gap-1.5 h-11 sm:h-10 px-5 rounded-xl text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 shadow-xs cursor-pointer"
+              className="col-span-2 inline-flex items-center justify-center gap-1.5 h-10 px-5 rounded-xl text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 shadow-xs cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
               {submitting ? '正在生成...' : '自动生成菜谱'}
