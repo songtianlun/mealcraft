@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   User as UserIcon,
   Users,
+  Utensils,
   X,
 } from 'lucide-react'
 import { api } from '../api/client'
@@ -22,7 +23,7 @@ import {
   type User,
 } from '../types'
 
-export type NavTab = 'planner' | 'dishes' | 'spaces' | 'admin'
+export type NavTab = 'logs' | 'planner' | 'dishes' | 'spaces' | 'admin'
 
 interface LayoutProps {
   user: User
@@ -105,7 +106,7 @@ export function Layout({
           <div className="flex items-center gap-2.5 md:gap-5 min-w-0">
             <button
               type="button"
-              onClick={() => onSelectTab('planner')}
+              onClick={() => onSelectTab('logs')}
               className="flex items-center gap-2 text-left group cursor-pointer shrink-0"
             >
               <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow-sm group-hover:bg-amber-700 transition">
@@ -140,6 +141,12 @@ export function Layout({
             )}
 
             <nav className="hidden md:flex items-center gap-1">
+              <DesktopNavButton
+                active={activeTab === 'logs'}
+                onClick={() => onSelectTab('logs')}
+                icon={<Utensils className="w-4 h-4" />}
+                label="今日饮食"
+              />
               <DesktopNavButton
                 active={activeTab === 'planner'}
                 onClick={() => onSelectTab('planner')}
@@ -211,9 +218,15 @@ export function Layout({
       >
         <div
           className={`grid ${
-            user.role === 'admin' ? 'grid-cols-4' : 'grid-cols-3'
+            user.role === 'admin' ? 'grid-cols-5' : 'grid-cols-4'
           } h-16 max-w-lg mx-auto px-1`}
         >
+          <MobileTabButton
+            active={activeTab === 'logs'}
+            onClick={() => onSelectTab('logs')}
+            icon={<Utensils className="w-5 h-5" />}
+            label="饮食"
+          />
           <MobileTabButton
             active={activeTab === 'planner'}
             onClick={() => onSelectTab('planner')}

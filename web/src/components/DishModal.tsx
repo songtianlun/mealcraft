@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Check, Plus, Sparkles, Trash2, X } from 'lucide-react'
+import { Camera, Check, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import {
   ALL_MEALS,
   COMMON_UNITS,
@@ -12,6 +12,7 @@ import {
   type MealType,
   type UnitOption,
 } from '../types'
+import { compressAndUploadImage } from '../utils/imageUpload'
 import { IngredientCombobox } from './IngredientCombobox'
 
 const ADD_CUSTOM_UNIT_VALUE = '__add_custom_unit__'
@@ -20,6 +21,7 @@ interface DishModalProps {
   initial?: Dish | null
   ingredients: IngredientOption[]
   units: UnitOption[]
+  uploadEnabled?: boolean
   onCreateUnit: (name: string) => Promise<UnitOption>
   onClose: () => void
   onSave: (
@@ -41,11 +43,13 @@ export function DishModal({
   initial,
   ingredients,
   units,
+  uploadEnabled = false,
   onCreateUnit,
   onClose,
   onSave,
 }: DishModalProps) {
   const nextRowKey = useRef(1)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const allocKey = () => nextRowKey.current++
 
   const catalogByLower = useMemo(() => {
@@ -63,6 +67,8 @@ export function DishModal({
     initial?.meal_types?.length ? initial.meal_types : ['lunch', 'dinner']
   )
   const [notes, setNotes] = useState(initial?.notes ?? '')
+  const [imageUrl, setImageUrl] = useState(initial?.image_url ?? '')
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const [rows, setRows] = useState<IngredientRow[]>(() => {
     if (initial?.ingredients?.length) {
       return initial.ingredients.map((i) => {
@@ -259,6 +265,22 @@ export function DishModal({
     setRows((prev) => prev.filter((r) => r.key !== rowKey))
   }
 
+  async function handlePhotoSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setUploadingPhoto(true)
+    setError('')
+    try {
+      const url = await compressAndUploadImage(file, 'dishes')
+      setImageUrl(url)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '上传菜品配图失败')
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError('')
@@ -310,6 +332,7 @@ export function DishModal({
         category,
         meal_types: mealTypes,
         notes: notes.trim(),
+        image_url: imageUrl.trim(),
         ingredients: merged,
       })
       onClose()
@@ -345,6 +368,60 @@ export function DishModal({
 
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+          {/* Dish Photo (shown when S3 attachment upload is enabled or dish already has a photo) */}
+          {(uploadEnabled || imageUrl) && (
+            <div>
+              <label className="block text-sm font-medium text-stone-700 mb-1.5">菜品配图（可选）</label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={(e) => void handlePhotoSelected(e)}
+                className="hidden"
+              />
+              {imageUrl ? (
+                <div className="relative rounded-2xl overflow-hidden border border-stone-200 bg-stone-50">
+                  <img
+                    src={imageUrl}
+                    alt={name || '菜品配图'}
+                    className="w-full h-40 sm:h-44 object-cover"
+                  />
+                  <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
+                    {uploadEnabled && (
+                      <button
+                        type="button"
+                        disabled={uploadingPhoto}
+                        onClick={() => fileInputRef.current?.click()}
+                        className="px-3 py-1.5 rounded-xl bg-stone-900/75 hover:bg-stone-900 text-white text-xs font-medium backdrop-blur-xs cursor-pointer"
+                      >
+                        {uploadingPhoto ? '上传中...' : '更换配图'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setImageUrl('')}
+                      className="px-2.5 py-1.5 rounded-xl bg-red-600/85 hover:bg-red-700 text-white text-xs font-medium backdrop-blur-xs cursor-pointer"
+                    >
+                      移除
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={uploadingPhoto}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full h-24 rounded-2xl border border-dashed border-stone-300 hover:border-amber-400 bg-stone-50/70 hover:bg-amber-50/40 flex flex-col items-center justify-center gap-1.5 text-stone-500 hover:text-amber-700 transition cursor-pointer"
+                >
+                  <Camera className="w-5 h-5" />
+                  <span className="text-xs font-medium">
+                    {uploadingPhoto ? '正在压缩并上传配图...' : '点击上传菜品成品图（自动压缩优化）'}
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2">
               <label className="block text-sm font-medium text-stone-700 mb-1">菜品名称 *</label>

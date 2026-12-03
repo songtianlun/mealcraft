@@ -4,6 +4,7 @@ import { Layout, type NavTab } from './components/Layout'
 import { AdminPage } from './pages/AdminPage'
 import { AuthPage } from './pages/AuthPage'
 import { DishesPage } from './pages/DishesPage'
+import { MealLogPage, getTodayString } from './pages/MealLogPage'
 import { PlannerPage } from './pages/PlannerPage'
 import { SpacesPage } from './pages/SpacesPage'
 import type { AuthStatus, Space, SpaceInvitation, User } from './types'
@@ -13,6 +14,7 @@ const PENDING_SPACE_INVITE_KEY = 'mealcraft_pending_space_invite'
 interface AppRoute {
   tab: NavTab
   planId: number | null
+  logDate?: string | null
 }
 
 function parseRouteFromPath(pathname: string): AppRoute {
@@ -24,15 +26,27 @@ function parseRouteFromPath(pathname: string): AppRoute {
       return { tab: 'planner', planId: id }
     }
   }
+  if (clean === '/plans') return { tab: 'planner', planId: null }
+  const logDateMatch = clean.match(/^\/logs\/(\d{4}-\d{2}-\d{2})$/)
+  if (logDateMatch) {
+    return { tab: 'logs', planId: null, logDate: logDateMatch[1] }
+  }
+  if (clean === '/logs' || clean === '/') return { tab: 'logs', planId: null, logDate: null }
   if (clean === '/dishes') return { tab: 'dishes', planId: null }
   if (clean === '/spaces') return { tab: 'spaces', planId: null }
   if (clean === '/admin') return { tab: 'admin', planId: null }
-  return { tab: 'planner', planId: null }
+  return { tab: 'logs', planId: null, logDate: null }
 }
 
 function routeToPath(route: AppRoute): string {
+  if (route.tab === 'logs') {
+    if (route.logDate && route.logDate !== getTodayString()) {
+      return `/logs/${route.logDate}`
+    }
+    return '/'
+  }
   if (route.tab === 'planner') {
-    return route.planId !== null ? `/plans/${route.planId}` : '/'
+    return route.planId !== null ? `/plans/${route.planId}` : '/plans'
   }
   return `/${route.tab}`
 }
@@ -50,6 +64,7 @@ export default function App() {
 
   const activeTab = route.tab
   const selectedPlanId = route.planId
+  const selectedLogDate = route.logDate || getTodayString()
 
   const navigate = useCallback((next: AppRoute, options?: { replace?: boolean }) => {
     const targetPath = routeToPath(next)
@@ -73,7 +88,7 @@ export default function App() {
 
   useEffect(() => {
     if (user && activeTab === 'admin' && user.role !== 'admin') {
-      navigate({ tab: 'planner', planId: null }, { replace: true })
+      navigate({ tab: 'logs', planId: null }, { replace: true })
     }
   }, [user, activeTab, navigate])
 
@@ -211,6 +226,13 @@ export default function App() {
         </div>
       )}
 
+      {activeTab === 'logs' && (
+        <MealLogPage
+          currentSpace={currentSpace}
+          selectedDate={selectedLogDate}
+          onChangeDate={(date) => navigate({ tab: 'logs', planId: null, logDate: date })}
+        />
+      )}
       {activeTab === 'planner' && (
         <PlannerPage
           currentSpace={currentSpace}

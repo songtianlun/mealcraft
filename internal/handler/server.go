@@ -12,6 +12,7 @@ import (
 	"github.com/songtianlun/mealcraft/internal/auth"
 	"github.com/songtianlun/mealcraft/internal/mailer"
 	"github.com/songtianlun/mealcraft/internal/model"
+	"github.com/songtianlun/mealcraft/internal/s3client"
 	"github.com/songtianlun/mealcraft/internal/static"
 	"github.com/songtianlun/mealcraft/internal/store"
 )
@@ -27,6 +28,8 @@ type Server struct {
 	secureCookie bool
 	version      string
 	sendMail     mailer.Sender
+	uploadS3     s3client.Uploader
+	testS3       s3client.Tester
 	mux          *http.ServeMux
 }
 
@@ -38,6 +41,8 @@ func NewServer(st *store.Store, authMgr *auth.Manager, secureCookie bool, versio
 		secureCookie: secureCookie,
 		version:      version,
 		sendMail:     mailer.Send,
+		uploadS3:     s3client.PutObject,
+		testS3:       s3client.TestConnection,
 		mux:          http.NewServeMux(),
 	}
 	s.registerRoutes()
@@ -48,6 +53,16 @@ func NewServer(st *store.Store, authMgr *auth.Manager, secureCookie bool, versio
 func (s *Server) SetMailSender(fn mailer.Sender) {
 	if fn != nil {
 		s.sendMail = fn
+	}
+}
+
+// SetS3Handlers overrides the S3 upload and test functions (primarily for testing).
+func (s *Server) SetS3Handlers(uploader s3client.Uploader, tester s3client.Tester) {
+	if uploader != nil {
+		s.uploadS3 = uploader
+	}
+	if tester != nil {
+		s.testS3 = tester
 	}
 }
 
@@ -102,6 +117,19 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/admin/smtp", s.requireAdmin(s.handleAdminGetSMTP))
 	s.mux.HandleFunc("PUT /api/admin/smtp", s.requireAdmin(s.handleAdminUpdateSMTP))
 	s.mux.HandleFunc("POST /api/admin/smtp/test", s.requireAdmin(s.handleAdminTestSMTP))
+
+	// S3 & image upload endpoints
+	s.mux.HandleFunc("GET /api/uploads/status", s.requireAuth(s.handleUploadStatus))
+	s.mux.HandleFunc("POST /api/uploads/image", s.requireAuth(s.handleUploadImage))
+	s.mux.HandleFunc("GET /api/admin/s3", s.requireAdmin(s.handleAdminGetS3))
+	s.mux.HandleFunc("PUT /api/admin/s3", s.requireAdmin(s.handleAdminUpdateS3))
+	s.mux.HandleFunc("POST /api/admin/s3/test", s.requireAdmin(s.handleAdminTestS3))
+
+	// Daily meal log endpoints (scoped to active space)
+	s.mux.HandleFunc("GET /api/meal-logs", s.requireAuth(s.handleListMealLogs))
+	s.mux.HandleFunc("POST /api/meal-logs", s.requireAuth(s.handleCreateMealLog))
+	s.mux.HandleFunc("PUT /api/meal-logs/{id}", s.requireAuth(s.handleUpdateMealLog))
+	s.mux.HandleFunc("DELETE /api/meal-logs/{id}", s.requireAuth(s.handleDeleteMealLog))
 
 	// Units endpoints (scoped to active space + built-in global units)
 	s.mux.HandleFunc("GET /api/units", s.requireAuth(s.handleListUnits))

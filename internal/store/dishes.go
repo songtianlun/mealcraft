@@ -14,7 +14,7 @@ import (
 // ListDishes returns all dishes belonging to a space with their ingredients loaded.
 func (s *Store) ListDishes(spaceID int64) ([]model.Dish, error) {
 	rows, err := s.db.Query(
-		`SELECT id, user_id, space_id, name, category, meal_types, notes, created_at, updated_at
+		`SELECT id, user_id, space_id, name, category, meal_types, notes, image_url, created_at, updated_at
 		 FROM dishes WHERE space_id = ? ORDER BY updated_at DESC, id DESC`,
 		spaceID,
 	)
@@ -28,7 +28,7 @@ func (s *Store) ListDishes(spaceID int64) ([]model.Dish, error) {
 	for rows.Next() {
 		var d model.Dish
 		var mealTypesJSON string
-		if err := rows.Scan(&d.ID, &d.UserID, &d.SpaceID, &d.Name, &d.Category, &mealTypesJSON, &d.Notes, &d.CreatedAt, &d.UpdatedAt); err != nil {
+		if err := rows.Scan(&d.ID, &d.UserID, &d.SpaceID, &d.Name, &d.Category, &mealTypesJSON, &d.Notes, &d.ImageURL, &d.CreatedAt, &d.UpdatedAt); err != nil {
 			return nil, err
 		}
 		d.MealTypes = parseMealTypes(mealTypesJSON)
@@ -73,10 +73,10 @@ func (s *Store) GetDish(spaceID, dishID int64) (model.Dish, error) {
 	var d model.Dish
 	var mealTypesJSON string
 	err := s.db.QueryRow(
-		`SELECT id, user_id, space_id, name, category, meal_types, notes, created_at, updated_at
+		`SELECT id, user_id, space_id, name, category, meal_types, notes, image_url, created_at, updated_at
 		 FROM dishes WHERE id = ? AND space_id = ?`,
 		dishID, spaceID,
-	).Scan(&d.ID, &d.UserID, &d.SpaceID, &d.Name, &d.Category, &mealTypesJSON, &d.Notes, &d.CreatedAt, &d.UpdatedAt)
+	).Scan(&d.ID, &d.UserID, &d.SpaceID, &d.Name, &d.Category, &mealTypesJSON, &d.Notes, &d.ImageURL, &d.CreatedAt, &d.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return d, ErrNotFound
@@ -123,8 +123,8 @@ func (s *Store) CreateDish(userID, spaceID int64, input model.Dish) (model.Dish,
 	defer tx.Rollback()
 
 	res, err := tx.Exec(
-		`INSERT INTO dishes (user_id, space_id, name, category, meal_types, notes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		d.UserID, d.SpaceID, d.Name, d.Category, string(mealTypesJSON), d.Notes, d.CreatedAt, d.UpdatedAt,
+		`INSERT INTO dishes (user_id, space_id, name, category, meal_types, notes, image_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		d.UserID, d.SpaceID, d.Name, d.Category, string(mealTypesJSON), d.Notes, d.ImageURL, d.CreatedAt, d.UpdatedAt,
 	)
 	if err != nil {
 		return model.Dish{}, err
@@ -174,8 +174,8 @@ func (s *Store) UpdateDish(spaceID, dishID int64, input model.Dish) (model.Dish,
 	d.CreatedAt = createdAt
 
 	if _, err := tx.Exec(
-		`UPDATE dishes SET name = ?, category = ?, meal_types = ?, notes = ?, updated_at = ? WHERE id = ? AND space_id = ?`,
-		d.Name, d.Category, string(mealTypesJSON), d.Notes, d.UpdatedAt, dishID, spaceID,
+		`UPDATE dishes SET name = ?, category = ?, meal_types = ?, notes = ?, image_url = ?, updated_at = ? WHERE id = ? AND space_id = ?`,
+		d.Name, d.Category, string(mealTypesJSON), d.Notes, d.ImageURL, d.UpdatedAt, dishID, spaceID,
 	); err != nil {
 		return model.Dish{}, err
 	}
@@ -405,6 +405,7 @@ func normalizeDish(d model.Dish) model.Dish {
 		d.Category = "其他"
 	}
 	d.Notes = strings.TrimSpace(d.Notes)
+	d.ImageURL = strings.TrimSpace(d.ImageURL)
 
 	validSet := map[string]bool{
 		model.MealBreakfast: true,

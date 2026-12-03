@@ -89,6 +89,18 @@ export interface SMTPConfig {
   site_url: string
 }
 
+export interface S3Config {
+  enabled: boolean
+  endpoint: string
+  region: string
+  bucket: string
+  access_key: string
+  has_secret_key: boolean
+  key_prefix: string
+  cdn_url: string
+  path_style: boolean
+}
+
 export interface InviteCode {
   id: number
   code: string
@@ -119,7 +131,24 @@ export interface Dish {
   category: string
   meal_types: MealType[]
   notes: string
+  image_url?: string
   ingredients: DishIngredient[]
+  created_at: string
+  updated_at: string
+}
+
+export interface MealLog {
+  id: number
+  space_id: number
+  user_id: number
+  author_name?: string
+  log_date: string // YYYY-MM-DD
+  meal_type: MealType
+  title: string
+  dish_ids: number[]
+  notes: string
+  images: string[]
+  eaten_at?: string // HH:MM
   created_at: string
   updated_at: string
 }

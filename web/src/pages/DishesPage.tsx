@@ -22,6 +22,8 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
   const [dishes, setDishes] = useState<Dish[]>([])
   const [ingredients, setIngredients] = useState<IngredientOption[]>([])
   const [units, setUnits] = useState<UnitOption[]>([])
+  const [uploadEnabled, setUploadEnabled] = useState(false)
+  const [lightboxUrl, setLightboxUrl] = useState('')
   const [loading, setLoading] = useState(true)
   const [seeding, setSeeding] = useState(false)
   const [showSeedConfirm, setShowSeedConfirm] = useState(false)
@@ -37,14 +39,16 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
   async function load() {
     setLoading(true)
     try {
-      const [dRes, iRes, uRes] = await Promise.all([
+      const [dRes, iRes, uRes, upRes] = await Promise.all([
         api.listDishes(),
         api.listIngredients(),
         api.listUnits(),
+        api.uploadStatus().catch(() => ({ enabled: false })),
       ])
       setDishes(dRes.dishes || [])
       setIngredients(iRes.ingredients || [])
       setUnits(uRes.units || [])
+      setUploadEnabled(Boolean(upRes.enabled))
     } finally {
       setLoading(false)
     }
@@ -213,9 +217,23 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
             return (
               <div
                 key={dish.id}
-                className="bg-white rounded-2xl border border-stone-200/80 p-4 md:p-5 flex flex-col justify-between hover:shadow-md hover:border-amber-200 transition"
+                className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden flex flex-col justify-between hover:shadow-md hover:border-amber-200 transition"
               >
-                <div className="space-y-3">
+                {dish.image_url && (
+                  <button
+                    type="button"
+                    onClick={() => setLightboxUrl(dish.image_url || '')}
+                    className="block w-full h-40 overflow-hidden bg-stone-100 cursor-zoom-in"
+                  >
+                    <img
+                      src={dish.image_url}
+                      alt={dish.name}
+                      loading="lazy"
+                      className="w-full h-full object-cover hover:scale-[1.03] transition duration-300"
+                    />
+                  </button>
+                )}
+                <div className="p-4 md:p-5 space-y-3 flex-1">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <h3 className="font-semibold text-stone-900 text-base">{dish.name}</h3>
@@ -394,6 +412,7 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
           initial={editing}
           ingredients={ingredients}
           units={units}
+          uploadEnabled={uploadEnabled}
           onCreateUnit={handleCreateUnit}
           onClose={() => {
             setShowModal(false)
@@ -401,6 +420,27 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
           }}
           onSave={handleSave}
         />
+      )}
+
+      {lightboxUrl && (
+        <div
+          onClick={() => setLightboxUrl('')}
+          className="fixed inset-0 z-[70] bg-stone-950/85 backdrop-blur-xs flex items-center justify-center p-4 cursor-zoom-out"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxUrl('')}
+            className="absolute top-4 right-4 p-2 rounded-full bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <img
+            src={lightboxUrl}
+            alt="菜品配图预览"
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-full max-h-[88dvh] rounded-2xl shadow-2xl object-contain"
+          />
+        </div>
       )}
     </div>
   )

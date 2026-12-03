@@ -156,6 +156,32 @@ type SMTPConfigView struct {
 	SiteURL     string `json:"site_url"`
 }
 
+// S3Config holds full S3-compatible object storage + CDN settings (internal/storage use).
+type S3Config struct {
+	Enabled   bool   `json:"enabled"`
+	Endpoint  string `json:"endpoint"`
+	Region    string `json:"region"`
+	Bucket    string `json:"bucket"`
+	AccessKey string `json:"access_key"`
+	SecretKey string `json:"secret_key,omitempty"`
+	KeyPrefix string `json:"key_prefix"`
+	CDNURL    string `json:"cdn_url"`
+	PathStyle bool   `json:"path_style"`
+}
+
+// S3ConfigView is the safe admin API representation of S3Config (never exposes SecretKey).
+type S3ConfigView struct {
+	Enabled      bool   `json:"enabled"`
+	Endpoint     string `json:"endpoint"`
+	Region       string `json:"region"`
+	Bucket       string `json:"bucket"`
+	AccessKey    string `json:"access_key"`
+	HasSecretKey bool   `json:"has_secret_key"`
+	KeyPrefix    string `json:"key_prefix"`
+	CDNURL       string `json:"cdn_url"`
+	PathStyle    bool   `json:"path_style"`
+}
+
 // AuthStatus describes public auth capabilities for the login/register screen.
 type AuthStatus struct {
 	HasAdmin                bool `json:"has_admin"`
@@ -196,9 +222,27 @@ type Dish struct {
 	Category    string           `json:"category"`   // 荤菜, 素菜, 半荤半素, 汤羹, 主食, 凉菜, 早餐, 其他
 	MealTypes   []string         `json:"meal_types"` // breakfast, lunch, dinner, snack
 	Notes       string           `json:"notes"`
+	ImageURL    string           `json:"image_url,omitempty"`
 	Ingredients []DishIngredient `json:"ingredients"`
 	CreatedAt   time.Time        `json:"created_at"`
 	UpdatedAt   time.Time        `json:"updated_at"`
+}
+
+// MealLog represents one daily dining record (e.g. today's breakfast/lunch/dinner/snack) with optional photos.
+type MealLog struct {
+	ID         int64     `json:"id"`
+	SpaceID    int64     `json:"space_id"`
+	UserID     int64     `json:"user_id"`
+	AuthorName string    `json:"author_name,omitempty"`
+	LogDate    string    `json:"log_date"`  // YYYY-MM-DD
+	MealType   string    `json:"meal_type"` // breakfast | lunch | dinner | snack
+	Title      string    `json:"title"`
+	DishIDs    []int64   `json:"dish_ids"`
+	Notes      string    `json:"notes"`
+	Images     []string  `json:"images"`
+	EatenAt    string    `json:"eaten_at,omitempty"` // optional HH:MM
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 // IngredientSuggestion helps autocomplete ingredient names and default units.

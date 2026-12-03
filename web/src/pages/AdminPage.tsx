@@ -3,6 +3,7 @@ import {
   Ban,
   Check,
   Copy,
+  HardDrive,
   KeyRound,
   Link2,
   Mail,
@@ -14,7 +15,15 @@ import {
   Users,
 } from 'lucide-react'
 import { api } from '../api/client'
-import type { InviteCode, SMTPConfig, SMTPEncryption, SystemSettings, User, UserRole } from '../types'
+import type {
+  InviteCode,
+  S3Config,
+  SMTPConfig,
+  SMTPEncryption,
+  SystemSettings,
+  User,
+  UserRole,
+} from '../types'
 
 interface AdminPageProps {
   currentUser: User
@@ -40,6 +49,21 @@ export function AdminPage({ currentUser }: AdminPageProps) {
   const [smtpSaving, setSmtpSaving] = useState(false)
   const [testEmailTo, setTestEmailTo] = useState('')
   const [testingSmtp, setTestingSmtp] = useState(false)
+
+  const [s3, setS3] = useState<S3Config>({
+    enabled: false,
+    endpoint: '',
+    region: 'auto',
+    bucket: '',
+    access_key: '',
+    has_secret_key: false,
+    key_prefix: 'mealcraft',
+    cdn_url: '',
+    path_style: true,
+  })
+  const [s3SecretKey, setS3SecretKey] = useState('')
+  const [s3Saving, setS3Saving] = useState(false)
+  const [testingS3, setTestingS3] = useState(false)
 
   const [users, setUsers] = useState<User[]>([])
   const [invites, setInvites] = useState<InviteCode[]>([])
@@ -72,6 +96,12 @@ export function AdminPage({ currentUser }: AdminPageProps) {
   const [copiedId, setCopiedId] = useState<string>('')
 
   const smtpReady = smtp.enabled && smtp.host.trim() !== '' && smtp.port > 0
+  const s3Ready =
+    s3.enabled &&
+    s3.endpoint.trim() !== '' &&
+    s3.bucket.trim() !== '' &&
+    s3.access_key.trim() !== '' &&
+    (s3.has_secret_key || s3SecretKey.trim() !== '')
 
   function showToast(msg: string) {
     setToast(msg)
@@ -82,16 +112,18 @@ export function AdminPage({ currentUser }: AdminPageProps) {
     setLoading(true)
     setError('')
     try {
-      const [s, u, i, m] = await Promise.all([
+      const [s, u, i, m, obj] = await Promise.all([
         api.adminGetSettings(),
         api.adminListUsers(),
         api.adminListInvites(),
         api.adminGetSMTP(),
+        api.adminGetS3(),
       ])
       setSettings(s)
       setUsers(u.users || [])
       setInvites(i.invites || [])
       if (m.smtp) setSmtp(m.smtp)
+      if (obj.s3) setS3(obj.s3)
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载管理数据失败')
     } finally {
@@ -180,6 +212,57 @@ export function AdminPage({ currentUser }: AdminPageProps) {
       setError(err instanceof Error ? err.message : '发送测试邮件失败')
     } finally {
       setTestingSmtp(false)
+    }
+  }
+
+  async function handleSaveS3(e: React.FormEvent) {
+    e.preventDefault()
+    setError('')
+    setS3Saving(true)
+    try {
+      const res = await api.adminUpdateS3({
+        enabled: s3.enabled,
+        endpoint: s3.endpoint,
+        region: s3.region,
+        bucket: s3.bucket,
+        access_key: s3.access_key,
+        secret_key: s3SecretKey,
+        key_prefix: s3.key_prefix,
+        cdn_url: s3.cdn_url,
+        path_style: s3.path_style,
+      })
+      setS3(res.s3)
+      setS3SecretKey('')
+      showToast('S3 对象存储配置已保存')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存 S3 配置失败')
+    } finally {
+      setS3Saving(false)
+    }
+  }
+
+  async function handleTestS3() {
+    setError('')
+    setTestingS3(true)
+    try {
+      await api.adminTestS3({
+        s3: {
+          enabled: true,
+          endpoint: s3.endpoint,
+          region: s3.region,
+          bucket: s3.bucket,
+          access_key: s3.access_key,
+          secret_key: s3SecretKey,
+          key_prefix: s3.key_prefix,
+          cdn_url: s3.cdn_url,
+          path_style: s3.path_style,
+        },
+      })
+      showToast('S3 连通性与写入测试成功！')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'S3 连通性测试失败')
+    } finally {
+      setTestingS3(false)
     }
   }
 
@@ -549,6 +632,168 @@ export function AdminPage({ currentUser }: AdminPageProps) {
               className="px-5 py-2 rounded-lg text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 shadow-xs cursor-pointer shrink-0"
             >
               {smtpSaving ? '保存中...' : '保存 SMTP 配置'}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* 2.5 S3 Object Storage & Attachment Uploads */}
+      <section className="bg-white rounded-2xl border border-stone-200/80 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <HardDrive className="w-5 h-5 text-amber-600" />
+            <h2 className="font-semibold text-stone-900">对象存储（S3）与附件上传</h2>
+          </div>
+          <div className="flex items-center gap-3">
+            <span
+              className={`text-xs font-medium px-2.5 py-1 rounded-full ${
+                s3Ready ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500'
+              }`}
+            >
+              {s3Ready ? '已开启附件上传' : '未开启上传'}
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={s3.enabled}
+              onClick={() => setS3((prev) => ({ ...prev, enabled: !prev.enabled }))}
+              className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 cursor-pointer ${
+                s3.enabled ? 'bg-amber-600' : 'bg-stone-300'
+              }`}
+            >
+              <div
+                className={`w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                  s3.enabled ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
+        <p className="text-xs text-stone-500 leading-relaxed">
+          兼容 Cloudflare R2、阿里云 OSS、腾讯云 COS、MinIO 与 AWS S3。配置并开启附件上传后，可为菜品上传配图，并在每日餐饮记录中附带实拍照片。
+        </p>
+
+        <form onSubmit={handleSaveS3} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div className="sm:col-span-6">
+              <label className="block text-xs font-medium text-stone-600 mb-1">
+                S3 Endpoint 地址 *
+              </label>
+              <input
+                type="url"
+                placeholder="例如：https://<account>.r2.cloudflarestorage.com"
+                value={s3.endpoint}
+                onChange={(e) => setS3((prev) => ({ ...prev, endpoint: e.target.value }))}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <label className="block text-xs font-medium text-stone-600 mb-1">
+                存储桶（Bucket）*
+              </label>
+              <input
+                type="text"
+                placeholder="例如：mealcraft-media"
+                value={s3.bucket}
+                onChange={(e) => setS3((prev) => ({ ...prev, bucket: e.target.value }))}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <label className="block text-xs font-medium text-stone-600 mb-1">
+                区域（Region）
+              </label>
+              <input
+                type="text"
+                placeholder="auto / ap-guangzhou"
+                value={s3.region}
+                onChange={(e) => setS3((prev) => ({ ...prev, region: e.target.value }))}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+
+            <div className="sm:col-span-4">
+              <label className="block text-xs font-medium text-stone-600 mb-1">
+                Access Key ID *
+              </label>
+              <input
+                type="text"
+                autoComplete="off"
+                placeholder="S3 Access Key"
+                value={s3.access_key}
+                onChange={(e) => setS3((prev) => ({ ...prev, access_key: e.target.value }))}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div className="sm:col-span-4">
+              <label className="block text-xs font-medium text-stone-600 mb-1">
+                Secret Access Key *
+              </label>
+              <input
+                type="password"
+                autoComplete="new-password"
+                placeholder={s3.has_secret_key ? '已保存密钥，留空保持不变' : '请输入 Secret Key'}
+                value={s3SecretKey}
+                onChange={(e) => setS3SecretKey(e.target.value)}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div className="sm:col-span-4">
+              <label className="block text-xs font-medium text-stone-600 mb-1">
+                目录前缀（可选）
+              </label>
+              <input
+                type="text"
+                placeholder="mealcraft"
+                value={s3.key_prefix}
+                onChange={(e) => setS3((prev) => ({ ...prev, key_prefix: e.target.value }))}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+
+            <div className="sm:col-span-8">
+              <label className="block text-xs font-medium text-stone-600 mb-1">
+                CDN 公开访问域名（推荐配置，用于拼接图片外链）
+              </label>
+              <input
+                type="url"
+                placeholder="例如：https://cdn.frytea.com（留空则使用 S3 原始地址）"
+                value={s3.cdn_url}
+                onChange={(e) => setS3((prev) => ({ ...prev, cdn_url: e.target.value }))}
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div className="sm:col-span-4 flex items-end pb-1">
+              <label className="inline-flex items-center gap-2 text-xs text-stone-600 cursor-pointer select-none bg-stone-50 border border-stone-200/80 rounded-lg px-3 py-2 w-full">
+                <input
+                  type="checkbox"
+                  checked={s3.path_style}
+                  onChange={(e) => setS3((prev) => ({ ...prev, path_style: e.target.checked }))}
+                  className="accent-amber-600 w-3.5 h-3.5 rounded"
+                />
+                <span>Path-Style（R2/MinIO 开启；OSS/COS 关闭）</span>
+              </label>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-stone-100">
+            <button
+              type="button"
+              disabled={testingS3}
+              onClick={() => void handleTestS3()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium bg-stone-100 hover:bg-stone-200 text-stone-700 disabled:opacity-50 cursor-pointer"
+            >
+              <HardDrive className="w-3.5 h-3.5" />
+              {testingS3 ? '测试中...' : '测试 S3 连接与写入'}
+            </button>
+
+            <button
+              type="submit"
+              disabled={s3Saving}
+              className="px-5 py-2 rounded-lg text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 shadow-xs cursor-pointer"
+            >
+              {s3Saving ? '保存中...' : '保存 S3 配置'}
             </button>
           </div>
         </form>

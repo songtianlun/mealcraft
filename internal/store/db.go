@@ -225,6 +225,23 @@ CREATE TABLE IF NOT EXISTS ingredients (
 );
 
 CREATE INDEX IF NOT EXISTS idx_ingredients_space_id ON ingredients(space_id);
+
+CREATE TABLE IF NOT EXISTS meal_logs (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	space_id INTEGER NOT NULL DEFAULT 0,
+	user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	log_date TEXT NOT NULL,
+	meal_type TEXT NOT NULL DEFAULT 'lunch',
+	title TEXT NOT NULL DEFAULT '',
+	dish_ids TEXT NOT NULL DEFAULT '[]',
+	notes TEXT NOT NULL DEFAULT '',
+	images TEXT NOT NULL DEFAULT '[]',
+	eaten_at TEXT NOT NULL DEFAULT '',
+	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_meal_logs_space_date ON meal_logs(space_id, log_date);
 `
 	if _, err := s.db.Exec(schema); err != nil {
 		return err
@@ -235,6 +252,9 @@ CREATE INDEX IF NOT EXISTS idx_ingredients_space_id ON ingredients(space_id);
 		return err
 	}
 	if err := s.ensureColumn("dishes", "space_id", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	if err := s.ensureColumn("dishes", "image_url", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
 	if err := s.ensureColumn("meal_plans", "space_id", "INTEGER NOT NULL DEFAULT 0"); err != nil {

@@ -5,9 +5,11 @@ import type {
   IngredientOption,
   IngredientSuggestion,
   InviteCode,
+  MealLog,
   MealPlan,
   MealType,
   PlanItem,
+  S3Config,
   SMTPConfig,
   SMTPEncryption,
   SlotConfig,
@@ -336,4 +338,102 @@ export const api = {
     ),
   deletePlan: (id: number) =>
     request<{ ok: boolean }>(`/api/plans/${id}`, { method: 'DELETE' }),
+
+  // S3 & Image Uploads
+  uploadStatus: () => request<{ enabled: boolean }>('/api/uploads/status'),
+  adminGetS3: () => request<{ s3: S3Config }>('/api/admin/s3'),
+  adminUpdateS3: (payload: {
+    enabled: boolean
+    endpoint: string
+    region: string
+    bucket: string
+    access_key: string
+    secret_key?: string
+    clear_secret_key?: boolean
+    key_prefix: string
+    cdn_url: string
+    path_style: boolean
+  }) =>
+    request<{ s3: S3Config }>('/api/admin/s3', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  adminTestS3: (payload?: {
+    s3?: {
+      enabled: boolean
+      endpoint: string
+      region: string
+      bucket: string
+      access_key: string
+      secret_key?: string
+      key_prefix: string
+      cdn_url: string
+      path_style: boolean
+    }
+  }) =>
+    request<{ ok: boolean }>('/api/admin/s3/test', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }),
+  uploadImage: async (
+    file: File | Blob,
+    scope: 'dishes' | 'logs',
+    filename = 'photo.jpg'
+  ): Promise<{ key: string; url: string; content_type: string; size: number }> => {
+    const form = new FormData()
+    form.append('scope', scope)
+    form.append('file', file, file instanceof File ? file.name : filename)
+    const headers: Record<string, string> = {}
+    if (activeSpaceIdHeader && activeSpaceIdHeader > 0) {
+      headers['X-Space-Id'] = String(activeSpaceIdHeader)
+    }
+    const res = await fetch('/api/uploads/image', {
+      method: 'POST',
+      credentials: 'include',
+      headers,
+      body: form,
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      throw new ApiError(res.status, data.error || `上传失败 (${res.status})`)
+    }
+    return data
+  },
+
+  // Daily Meal Logs
+  listMealLogs: (params?: {
+    date?: string
+    from?: string
+    to?: string
+    count_from?: string
+    count_to?: string
+  }) => {
+    const qs = new URLSearchParams()
+    if (params?.date) qs.set('date', params.date)
+    if (params?.from) qs.set('from', params.from)
+    if (params?.to) qs.set('to', params.to)
+    if (params?.count_from) qs.set('count_from', params.count_from)
+    if (params?.count_to) qs.set('count_to', params.count_to)
+    const q = qs.toString()
+    return request<{ logs: MealLog[]; counts?: Record<string, number> }>(
+      `/api/meal-logs${q ? `?${q}` : ''}`
+    )
+  },
+  createMealLog: (
+    payload: Omit<MealLog, 'id' | 'space_id' | 'user_id' | 'author_name' | 'created_at' | 'updated_at'>
+  ) =>
+    request<{ log: MealLog }>('/api/meal-logs', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateMealLog: (
+    id: number,
+    payload: Omit<MealLog, 'id' | 'space_id' | 'user_id' | 'author_name' | 'created_at' | 'updated_at'>
+  ) =>
+    request<{ log: MealLog }>(`/api/meal-logs/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteMealLog: (id: number) =>
+    request<{ ok: boolean }>(`/api/meal-logs/${id}`, { method: 'DELETE' }),
 }
