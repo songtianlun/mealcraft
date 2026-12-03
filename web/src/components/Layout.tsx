@@ -109,9 +109,13 @@ export function Layout({
               onClick={() => onSelectTab('logs')}
               className="flex items-center gap-2 text-left group cursor-pointer shrink-0"
             >
-              <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow-sm group-hover:bg-amber-700 transition">
-                <ChefHat className="w-4 h-4 md:w-5 md:h-5" />
-              </div>
+              <img
+                src="/brand/logo.webp"
+                alt="MealCraft"
+                width={36}
+                height={36}
+                className="w-8 h-8 md:w-9 md:h-9 rounded-xl shadow-sm group-hover:scale-[1.04] transition"
+              />
               <div className="hidden sm:block">
                 <div className="font-bold text-stone-900 text-sm md:text-base leading-tight tracking-tight">
                   MealCraft

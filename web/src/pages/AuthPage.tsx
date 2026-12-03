@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ChefHat, ShieldAlert, Ticket, UserPlus } from 'lucide-react'
+import { ShieldAlert, Ticket, UserPlus } from 'lucide-react'
 import { api } from '../api/client'
 import type { AuthStatus, User } from '../types'
 
@@ -60,11 +60,15 @@ export function AuthPage({ status, onAuthenticated }: AuthPageProps) {
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-amber-50/70 via-[#faf8f5] to-stone-100">
       <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-stone-200/80 overflow-hidden">
         <div className="px-7 pt-8 pb-5 text-center">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-600 text-white flex items-center justify-center shadow-md mb-3">
-            <ChefHat className="w-8 h-8" />
-          </div>
+          <img
+            src="/brand/logo.webp"
+            alt="MealCraft"
+            width={64}
+            height={64}
+            className="w-16 h-16 mx-auto rounded-2xl shadow-md mb-3"
+          />
           <h1 className="text-2xl font-bold text-stone-900 tracking-tight">MealCraft</h1>
-          <p className="text-sm text-stone-500 mt-1">日常菜谱规划与一站式食材采买统计</p>
+          <p className="text-sm text-stone-500 mt-1">日常菜谱规划、饮食记录与一站式采买清单</p>
         </div>
 
         {!status.has_admin && (
