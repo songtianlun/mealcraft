@@ -178,18 +178,18 @@ export function SharePlanModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-stone-900/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4"
+      className="overlay"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-stone-200 w-full sm:max-w-2xl max-h-[93dvh] sm:max-h-[90vh] flex flex-col overflow-hidden"
+        className="sheet sm:max-w-2xl max-h-[93dvh] sm:max-h-[90vh] flex flex-col overflow-hidden"
       >
         {/* Header */}
         <div className="px-5 pt-3 sm:pt-4 pb-3 border-b border-stone-100 shrink-0">
           <div className="w-10 h-1 rounded-full bg-stone-300 mx-auto mb-2.5 sm:hidden" />
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center">
                 {mode === 'email' ? (
                   <Mail className="w-4 h-4" />
                 ) : (
@@ -283,7 +283,7 @@ export function SharePlanModal({
                   type="checkbox"
                   checked={includeGroceries}
                   onChange={(e) => setIncludeGroceries(e.target.checked)}
-                  className="accent-amber-600 w-3.5 h-3.5 rounded"
+                  className="accent-brand-600 w-3.5 h-3.5 rounded"
                 />
                 含采买清单
               </label>
@@ -293,7 +293,7 @@ export function SharePlanModal({
                     type="checkbox"
                     checked={includeSeasonings}
                     onChange={(e) => setIncludeSeasonings(e.target.checked)}
-                    className="accent-amber-600 w-3.5 h-3.5 rounded"
+                    className="accent-brand-600 w-3.5 h-3.5 rounded"
                   />
                   含调料
                 </label>
@@ -312,7 +312,7 @@ export function SharePlanModal({
                 </div>
               )}
               {error && (
-                <div className="w-full mb-3 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 text-center">
+                <div className="w-full mb-3 px-3.5 py-2 rounded-xl bg-brand-50 border border-brand-200 text-xs text-brand-900 text-center">
                   {error}
                 </div>
               )}
@@ -333,7 +333,7 @@ export function SharePlanModal({
                 type="button"
                 disabled={!blob || rendering}
                 onClick={() => void handleCopyImage()}
-                className="flex-1 h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold bg-amber-600 hover:bg-amber-700 active:scale-[0.98] text-white shadow-xs disabled:opacity-40 inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                className="flex-1 h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white shadow-xs disabled:opacity-40 inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
                 {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                 {copied ? '已拷贝图片' : '拷贝图片'}
@@ -377,7 +377,7 @@ export function SharePlanModal({
               )}
 
               {mailEnabled === false && (
-                <div className="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-900 leading-relaxed">
+                <div className="px-4 py-3 rounded-xl bg-brand-50 border border-brand-200 text-xs sm:text-sm text-brand-900 leading-relaxed">
                   管理员尚未配置或启用 SMTP 邮件服务。请先前往「系统管理 → 邮件服务（SMTP）配置」填写发信信息后再使用邮件分享。
                 </div>
               )}
@@ -393,7 +393,7 @@ export function SharePlanModal({
                   placeholder="输入邮箱地址，多个邮箱用逗号分隔（最多 10 个）"
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 disabled:bg-stone-100 disabled:text-stone-400"
+                  className="w-full h-11 px-3.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500 disabled:bg-stone-100 disabled:text-stone-400"
                 />
               </div>
 
@@ -407,7 +407,7 @@ export function SharePlanModal({
                   placeholder="例如：这周的菜单和采买清单发你啦，周末一起去买菜~"
                   value={emailNote}
                   onChange={(e) => setEmailNote(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 disabled:bg-stone-100 disabled:text-stone-400"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500 disabled:bg-stone-100 disabled:text-stone-400"
                 />
               </div>
 
@@ -438,7 +438,7 @@ export function SharePlanModal({
               <button
                 type="submit"
                 disabled={mailEnabled === false || sendingEmail}
-                className="col-span-2 h-11 sm:h-10 px-6 rounded-xl text-sm font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-xs disabled:opacity-45 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="col-span-2 h-11 sm:h-10 px-6 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-xs disabled:opacity-45 inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Send className="w-4 h-4" />
                 {sendingEmail ? '正在发送...' : '发送菜谱邮件'}

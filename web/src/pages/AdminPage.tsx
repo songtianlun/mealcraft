@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react'
 import { api } from '../api/client'
+import { Callout, PageHeader } from '../components/ui'
 import type {
   InviteCode,
   S3Config,
@@ -28,6 +29,14 @@ import type {
 interface AdminPageProps {
   currentUser: User
 }
+
+const ADMIN_SECTIONS = [
+  { id: 'admin-register', label: '注册策略' },
+  { id: 'admin-smtp', label: '邮件服务' },
+  { id: 'admin-s3', label: '对象存储' },
+  { id: 'admin-invites', label: '邀请注册' },
+  { id: 'admin-users', label: '用户管理' },
+]
 
 export function AdminPage({ currentUser }: AdminPageProps) {
   const [settings, setSettings] = useState<SystemSettings>({
@@ -426,16 +435,26 @@ export function AdminPage({ currentUser }: AdminPageProps) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-stone-900 tracking-tight">系统管理</h1>
-        <p className="text-sm text-stone-500 mt-0.5">
-          控制注册开关、配置 SMTP 邮件服务、发送专属邀请注册或直接管理用户账号
-        </p>
-      </div>
+      <PageHeader title="系统管理" subtitle="注册策略、邮件与存储服务、邀请码及用户账号" />
+
+      <nav className="sticky top-14 lg:top-0 z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10 py-2.5 bg-canvas/85 backdrop-blur-xl">
+        <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+          {ADMIN_SECTIONS.map((sec) => (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => document.getElementById(sec.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="h-8 px-3.5 rounded-full text-[13px] font-medium shrink-0 bg-white text-stone-600 border border-stone-200/80 hover:border-stone-300 hover:text-stone-900 transition cursor-pointer"
+            >
+              {sec.label}
+            </button>
+          ))}
+        </div>
+      </nav>
 
       {toast && (
-        <div className="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">
-          {toast}
+        <div className="fixed z-[60] left-1/2 -translate-x-1/2 top-4 lg:left-[calc(50%+8rem)]">
+          <Callout tone="success">{toast}</Callout>
         </div>
       )}
       {error && (
@@ -445,13 +464,13 @@ export function AdminPage({ currentUser }: AdminPageProps) {
       )}
 
       {/* 1. Registration Policy */}
-      <section className="bg-white rounded-2xl border border-stone-200/80 p-5 space-y-4">
+      <section id="admin-register" className="card p-5 md:p-6 space-y-4 scroll-mt-32 lg:scroll-mt-20">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Shield className="w-5 h-5 text-amber-600" />
+            <Shield className="w-5 h-5 text-brand-600" />
             <h2 className="font-semibold text-stone-900">注册策略控制</h2>
           </div>
-          <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-800">
+          <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-brand-50 text-brand-800">
             {modeSummary}
           </span>
         </div>
@@ -473,10 +492,10 @@ export function AdminPage({ currentUser }: AdminPageProps) {
       </section>
 
       {/* 2. SMTP Mail Configuration */}
-      <section className="bg-white rounded-2xl border border-stone-200/80 p-5 space-y-4">
+      <section id="admin-smtp" className="card p-5 md:p-6 space-y-4 scroll-mt-32 lg:scroll-mt-20">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Mail className="w-5 h-5 text-amber-600" />
+            <Mail className="w-5 h-5 text-brand-600" />
             <h2 className="font-semibold text-stone-900">邮件服务（SMTP）配置</h2>
           </div>
           <div className="flex items-center gap-3">
@@ -493,7 +512,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
               aria-checked={smtp.enabled}
               onClick={() => setSmtp((prev) => ({ ...prev, enabled: !prev.enabled }))}
               className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 cursor-pointer ${
-                smtp.enabled ? 'bg-amber-600' : 'bg-stone-300'
+                smtp.enabled ? 'bg-brand-600' : 'bg-stone-300'
               }`}
             >
               <div
@@ -520,7 +539,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 placeholder="例如：smtp.qq.com / smtp.exmail.qq.com"
                 value={smtp.host}
                 onChange={(e) => setSmtp((prev) => ({ ...prev, host: e.target.value }))}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-brand-500"
               />
             </div>
             <div className="sm:col-span-3">
@@ -528,7 +547,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
               <select
                 value={smtp.encryption}
                 onChange={(e) => handleEncryptionChange(e.target.value as SMTPEncryption)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-brand-500"
               >
                 <option value="ssl">SSL / TLS（常用 465）</option>
                 <option value="starttls">STARTTLS（常用 587）</option>
@@ -543,7 +562,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 max={65535}
                 value={smtp.port}
                 onChange={(e) => setSmtp((prev) => ({ ...prev, port: Number(e.target.value) }))}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-brand-500"
               />
             </div>
             <div className="sm:col-span-2">
@@ -553,7 +572,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 placeholder="MealCraft"
                 value={smtp.from_name}
                 onChange={(e) => setSmtp((prev) => ({ ...prev, from_name: e.target.value }))}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-brand-500"
               />
             </div>
 
@@ -565,7 +584,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 placeholder="登录用户名或发信邮箱"
                 value={smtp.username}
                 onChange={(e) => setSmtp((prev) => ({ ...prev, username: e.target.value }))}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-brand-500"
               />
             </div>
             <div className="sm:col-span-4">
@@ -578,7 +597,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 placeholder={smtp.has_password ? '已保存密码，留空保持不变' : '请输入密码或邮箱授权码'}
                 value={smtpPassword}
                 onChange={(e) => setSmtpPassword(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-brand-500"
               />
             </div>
             <div className="sm:col-span-4">
@@ -588,7 +607,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 placeholder="例如：noreply@frytea.com"
                 value={smtp.from_email}
                 onChange={(e) => setSmtp((prev) => ({ ...prev, from_email: e.target.value }))}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-brand-500"
               />
             </div>
 
@@ -601,7 +620,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 placeholder={`默认自动使用当前地址（${window.location.origin}）`}
                 value={smtp.site_url}
                 onChange={(e) => setSmtp((prev) => ({ ...prev, site_url: e.target.value }))}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-brand-500"
               />
             </div>
           </div>
@@ -613,7 +632,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 placeholder="输入测试收件邮箱..."
                 value={testEmailTo}
                 onChange={(e) => setTestEmailTo(e.target.value)}
-                className="flex-1 px-3 py-2 text-sm rounded-lg border border-stone-300 bg-stone-50/70 focus:bg-white focus:outline-none focus:border-amber-500"
+                className="flex-1 px-3 py-2 text-sm rounded-lg border border-stone-300 bg-stone-50/70 focus:bg-white focus:outline-none focus:border-brand-500"
               />
               <button
                 type="button"
@@ -629,7 +648,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
             <button
               type="submit"
               disabled={smtpSaving}
-              className="px-5 py-2 rounded-lg text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 shadow-xs cursor-pointer shrink-0"
+              className="px-5 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50 shadow-xs cursor-pointer shrink-0"
             >
               {smtpSaving ? '保存中...' : '保存 SMTP 配置'}
             </button>
@@ -638,10 +657,10 @@ export function AdminPage({ currentUser }: AdminPageProps) {
       </section>
 
       {/* 2.5 S3 Object Storage & Attachment Uploads */}
-      <section className="bg-white rounded-2xl border border-stone-200/80 p-5 space-y-4">
+      <section id="admin-s3" className="card p-5 md:p-6 space-y-4 scroll-mt-32 lg:scroll-mt-20">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <HardDrive className="w-5 h-5 text-amber-600" />
+            <HardDrive className="w-5 h-5 text-brand-600" />
             <h2 className="font-semibold text-stone-900">对象存储（S3）与附件上传</h2>
           </div>
           <div className="flex items-center gap-3">
@@ -658,7 +677,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
               aria-checked={s3.enabled}
               onClick={() => setS3((prev) => ({ ...prev, enabled: !prev.enabled }))}
               className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 cursor-pointer ${
-                s3.enabled ? 'bg-amber-600' : 'bg-stone-300'
+                s3.enabled ? 'bg-brand-600' : 'bg-stone-300'
               }`}
             >
               <div
@@ -685,7 +704,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 placeholder="例如：https://<account>.r2.cloudflarestorage.com"
                 value={s3.endpoint}
                 onChange={(e) => setS3((prev) => ({ ...prev, endpoint: e.target.value }))}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-brand-500"
               />
             </div>
             <div className="sm:col-span-3">
@@ -697,7 +716,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 placeholder="例如：mealcraft-media"
                 value={s3.bucket}
                 onChange={(e) => setS3((prev) => ({ ...prev, bucket: e.target.value }))}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-brand-500"
               />
             </div>
             <div className="sm:col-span-3">
@@ -709,7 +728,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 placeholder="auto / ap-guangzhou"
                 value={s3.region}
                 onChange={(e) => setS3((prev) => ({ ...prev, region: e.target.value }))}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-brand-500"
               />
             </div>
 
@@ -723,7 +742,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 placeholder="S3 Access Key"
                 value={s3.access_key}
                 onChange={(e) => setS3((prev) => ({ ...prev, access_key: e.target.value }))}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-brand-500"
               />
             </div>
             <div className="sm:col-span-4">
@@ -736,7 +755,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 placeholder={s3.has_secret_key ? '已保存密钥，留空保持不变' : '请输入 Secret Key'}
                 value={s3SecretKey}
                 onChange={(e) => setS3SecretKey(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-brand-500"
               />
             </div>
             <div className="sm:col-span-4">
@@ -748,7 +767,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 placeholder="mealcraft"
                 value={s3.key_prefix}
                 onChange={(e) => setS3((prev) => ({ ...prev, key_prefix: e.target.value }))}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-brand-500"
               />
             </div>
 
@@ -761,7 +780,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 placeholder="例如：https://cdn.frytea.com（留空则使用 S3 原始地址）"
                 value={s3.cdn_url}
                 onChange={(e) => setS3((prev) => ({ ...prev, cdn_url: e.target.value }))}
-                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-amber-500"
+                className="w-full px-3 py-2 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:border-brand-500"
               />
             </div>
             <div className="sm:col-span-4 flex items-end pb-1">
@@ -770,7 +789,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                   type="checkbox"
                   checked={s3.path_style}
                   onChange={(e) => setS3((prev) => ({ ...prev, path_style: e.target.checked }))}
-                  className="accent-amber-600 w-3.5 h-3.5 rounded"
+                  className="accent-brand-600 w-3.5 h-3.5 rounded"
                 />
                 <span>Path-Style（R2/MinIO 开启；OSS/COS 关闭）</span>
               </label>
@@ -791,7 +810,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
             <button
               type="submit"
               disabled={s3Saving}
-              className="px-5 py-2 rounded-lg text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 shadow-xs cursor-pointer"
+              className="px-5 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50 shadow-xs cursor-pointer"
             >
               {s3Saving ? '保存中...' : '保存 S3 配置'}
             </button>
@@ -800,23 +819,23 @@ export function AdminPage({ currentUser }: AdminPageProps) {
       </section>
 
       {/* 3. Invite Codes & Exclusive Email Invitations */}
-      <section className="bg-white rounded-2xl border border-stone-200/80 p-5 space-y-4">
+      <section id="admin-invites" className="card p-5 md:p-6 space-y-4 scroll-mt-32 lg:scroll-mt-20">
         <div className="flex items-center gap-2">
-          <Ticket className="w-5 h-5 text-amber-600" />
+          <Ticket className="w-5 h-5 text-brand-600" />
           <h2 className="font-semibold text-stone-900">邀请注册管理</h2>
         </div>
 
         {/* Direct Exclusive Email Invite */}
         <form
           onSubmit={handleSendExclusiveInvite}
-          className="bg-amber-50/60 p-3.5 rounded-xl border border-amber-200/80 space-y-2.5"
+          className="bg-brand-50/60 p-3.5 rounded-xl border border-brand-200/80 space-y-2.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-sm font-semibold text-amber-950">
-              <Mail className="w-4 h-4 text-amber-600" />
+            <div className="flex items-center gap-1.5 text-sm font-semibold text-brand-950">
+              <Mail className="w-4 h-4 text-brand-600" />
               向指定邮箱发送专属邀请注册
             </div>
-            <span className="text-[11px] text-amber-800/80">
+            <span className="text-[11px] text-brand-800/80">
               {smtpReady
                 ? '自动生成限用 1 次的专属邀请码并直发邮件'
                 : '请先在上方配置并启用 SMTP 邮件服务'}
@@ -830,7 +849,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
               placeholder="收件人邮箱 *（如：family@example.com）"
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
-              className="sm:col-span-5 px-3 py-2 text-sm rounded-lg border border-amber-300/80 bg-white disabled:bg-stone-100 disabled:text-stone-400"
+              className="sm:col-span-5 px-3 py-2 text-sm rounded-lg border border-brand-300/80 bg-white disabled:bg-stone-100 disabled:text-stone-400"
             />
             <input
               type="text"
@@ -838,7 +857,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
               placeholder="备注（可选，如：给爸爸用）"
               value={inviteEmailNote}
               onChange={(e) => setInviteEmailNote(e.target.value)}
-              className="sm:col-span-3 px-3 py-2 text-sm rounded-lg border border-amber-300/80 bg-white disabled:bg-stone-100 disabled:text-stone-400"
+              className="sm:col-span-3 px-3 py-2 text-sm rounded-lg border border-brand-300/80 bg-white disabled:bg-stone-100 disabled:text-stone-400"
             />
             <div className="sm:col-span-2 flex items-center gap-1.5">
               <span className="text-xs text-stone-500 shrink-0">有效天</span>
@@ -848,13 +867,13 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 disabled={!smtpReady || sendingInviteEmail}
                 value={inviteEmailDays}
                 onChange={(e) => setInviteEmailDays(Number(e.target.value))}
-                className="w-full px-2.5 py-2 text-sm rounded-lg border border-amber-300/80 bg-white disabled:bg-stone-100 disabled:text-stone-400"
+                className="w-full px-2.5 py-2 text-sm rounded-lg border border-brand-300/80 bg-white disabled:bg-stone-100 disabled:text-stone-400"
               />
             </div>
             <button
               type="submit"
               disabled={!smtpReady || sendingInviteEmail}
-              className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-45 cursor-pointer"
+              className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-45 cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               {sendingInviteEmail ? '发送中...' : '发送邀请'}
@@ -952,7 +971,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                       <button
                         type="button"
                         onClick={() => copyText(`url-${inv.id}`, inviteUrl)}
-                        className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-800 cursor-pointer"
                       >
                         {copiedId === `url-${inv.id}` ? (
                           <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -979,7 +998,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                           type="button"
                           onClick={() => handleRevokeInvite(inv)}
                           title="吊销"
-                          className="p-1.5 rounded-lg text-stone-400 hover:text-amber-700 hover:bg-amber-50 cursor-pointer"
+                          className="p-1.5 rounded-lg text-stone-400 hover:text-brand-700 hover:bg-brand-50 cursor-pointer"
                         >
                           <Ban className="w-4 h-4" />
                         </button>
@@ -1036,9 +1055,9 @@ export function AdminPage({ currentUser }: AdminPageProps) {
       </section>
 
       {/* 4. Direct User Creation & User List */}
-      <section className="bg-white rounded-2xl border border-stone-200/80 p-5 space-y-4">
+      <section id="admin-users" className="card p-5 md:p-6 space-y-4 scroll-mt-32 lg:scroll-mt-20">
         <div className="flex items-center gap-2">
-          <Users className="w-5 h-5 text-amber-600" />
+          <Users className="w-5 h-5 text-brand-600" />
           <h2 className="font-semibold text-stone-900">用户管理（{users.length}）</h2>
         </div>
 
@@ -1103,7 +1122,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                     <span
                       className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
                         u.role === 'admin'
-                          ? 'bg-amber-100 text-amber-800'
+                          ? 'bg-brand-100 text-brand-800'
                           : 'bg-stone-100 text-stone-600'
                       }`}
                     >
@@ -1187,7 +1206,7 @@ function ToggleCard({
         aria-checked={checked}
         onClick={() => onChange(!checked)}
         className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 cursor-pointer ${
-          checked ? 'bg-amber-600' : 'bg-stone-300'
+          checked ? 'bg-brand-600' : 'bg-stone-300'
         }`}
       >
         <div

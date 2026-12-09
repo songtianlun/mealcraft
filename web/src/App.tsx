@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, setActiveSpaceId } from './api/client'
 import { Layout, type NavTab } from './components/Layout'
+import { Callout } from './components/ui'
 import { AdminPage } from './pages/AdminPage'
 import { AuthPage } from './pages/AuthPage'
 import { DishesPage } from './pages/DishesPage'
@@ -190,7 +191,8 @@ export default function App() {
 
   if (checking || !authStatus) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-stone-400 text-sm">
+      <div className="min-h-dvh flex flex-col items-center justify-center gap-4 text-stone-400 text-sm">
+        <img src="/brand/logo.webp" alt="MealCraft" className="w-12 h-12 rounded-2xl shadow-sm animate-pulse" />
         正在加载 MealCraft...
       </div>
     )
@@ -221,8 +223,8 @@ export default function App() {
       onLogout={handleLogout}
     >
       {banner && (
-        <div className="mb-4 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
-          {banner}
+        <div className="mb-5">
+          <Callout tone="info">{banner}</Callout>
         </div>
       )}
 

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Edit3, Eye, Plus, Search, Sparkles, Trash2, UtensilsCrossed, X } from 'lucide-react'
+import { Edit3, Plus, Search, Sparkles, Trash2, UtensilsCrossed, X } from 'lucide-react'
 import { api } from '../api/client'
 import { DishModal } from '../components/DishModal'
+import { Callout, EmptyState, Fab, LoadingBlock, PageHeader } from '../components/ui'
 import {
   DISH_CATEGORIES,
   MEAL_LABELS,
@@ -12,6 +13,28 @@ import {
   type Space,
   type UnitOption,
 } from '../types'
+
+const CATEGORY_DOT: Record<string, string> = {
+  荤菜: 'bg-rose-500',
+  素菜: 'bg-emerald-500',
+  半荤半素: 'bg-brand-500',
+  汤羹: 'bg-sky-500',
+  主食: 'bg-orange-400',
+  凉菜: 'bg-teal-500',
+  早餐: 'bg-yellow-500',
+  其他: 'bg-stone-400',
+}
+
+const CATEGORY_TINT: Record<string, string> = {
+  荤菜: 'bg-rose-50 text-rose-600',
+  素菜: 'bg-emerald-50 text-emerald-600',
+  半荤半素: 'bg-brand-50 text-brand-600',
+  汤羹: 'bg-sky-50 text-sky-600',
+  主食: 'bg-orange-50 text-orange-600',
+  凉菜: 'bg-teal-50 text-teal-600',
+  早餐: 'bg-yellow-50 text-yellow-700',
+  其他: 'bg-stone-100 text-stone-500',
+}
 
 interface DishesPageProps {
   currentSpace: Space | null
@@ -109,261 +132,263 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
     }
   }
 
-  return (
-    <div className="space-y-4 md:space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold text-stone-900 tracking-tight">
-            {currentSpace ? `${currentSpace.name} · 菜品库` : '菜品库'}
-          </h1>
-          <p className="text-xs md:text-sm text-stone-500 mt-0.5">
-            预先录入平时会做的拿手菜及食材调料用量，规划菜谱时自动调用并汇总采买清单
-          </p>
-        </div>
+  const categoryCounts = useMemo(() => {
+    const m: Record<string, number> = {}
+    for (const d of dishes) m[d.category] = (m[d.category] || 0) + 1
+    return m
+  }, [dishes])
 
-        {/* Desktop actions */}
-        {writable && (
-          <div className="hidden md:flex items-center gap-2 shrink-0">
-            {canShowImport && (
-              <button
-                type="button"
-                onClick={() => setShowSeedConfirm(true)}
-                disabled={seeding}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium bg-white border border-stone-200 text-stone-700 hover:bg-stone-50 cursor-pointer"
-              >
-                <Sparkles className="w-4 h-4 text-amber-600" />
-                {seeding ? '导入中...' : '导入示例家常菜'}
+  function openCreate() {
+    setEditing(null)
+    setShowModal(true)
+  }
+
+  return (
+    <div className="space-y-5 md:space-y-6">
+      <PageHeader
+        title="菜品库"
+        subtitle="录入常做的菜和食材用量，规划菜谱时自动调用"
+        badge={
+          dishes.length > 0 && (
+            <span className="chip bg-stone-200/70 text-stone-600 tabular-nums">{dishes.length}</span>
+          )
+        }
+        actions={
+          writable && (
+            <>
+              {canShowImport && (
+                <button
+                  type="button"
+                  onClick={() => setShowSeedConfirm(true)}
+                  disabled={seeding}
+                  className="btn btn-secondary"
+                >
+                  <Sparkles className="w-4 h-4 text-brand-600" />
+                  {seeding ? '导入中...' : '导入示例菜'}
+                </button>
+              )}
+              <button type="button" onClick={openCreate} className="btn btn-primary">
+                <Plus className="w-4 h-4" />
+                录入菜品
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setEditing(null)
-                setShowModal(true)
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium bg-amber-600 text-white hover:bg-amber-700 shadow-xs cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              录入菜品
-            </button>
-          </div>
-        )}
-      </div>
+            </>
+          )
+        }
+      />
 
       {!writable && currentSpace && (
-        <div className="px-4 py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-xs sm:text-sm text-sky-800 flex items-center gap-2">
-          <Eye className="w-4 h-4 shrink-0 text-sky-600" />
-          <span>你在「{currentSpace.name}」为旁观（只读）权限，可查看全部菜品，不可新增或修改。</span>
-        </div>
+        <Callout tone="readonly">
+          你在「{currentSpace.name}」为旁观（只读）权限，可查看全部菜品，不可新增或修改。
+        </Callout>
       )}
 
-      {notice && (
-        <div className="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">
-          {notice}
-        </div>
-      )}
+      {notice && <Callout tone="success">{notice}</Callout>}
 
-      {/* Search & Horizontal-scroll Category Filter on mobile */}
-      <div className="bg-white rounded-2xl border border-stone-200/80 p-3.5 md:p-4 space-y-3">
+      {/* Search + category filter */}
+      <div className="space-y-3">
         <div className="relative">
-          <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
-            placeholder="搜索菜名或食材（如：鸡蛋、番茄、排骨）..."
+            placeholder="搜索菜名或食材，如：番茄、排骨"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 md:py-2 rounded-xl border border-stone-200 bg-stone-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-sm"
+            className="field h-11 pl-10 pr-10 shadow-[var(--shadow-card)]"
           />
-        </div>
-        <div className="flex flex-nowrap md:flex-wrap gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          {['全部', ...DISH_CATEGORIES].map((cat) => (
+          {query && (
             <button
-              key={cat}
               type="button"
-              onClick={() => setCategory(cat)}
-              className={`px-3.5 py-1.5 md:py-1 rounded-full text-xs font-medium shrink-0 transition cursor-pointer ${
-                category === cat
-                  ? 'bg-stone-900 text-white'
-                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-              }`}
+              onClick={() => setQuery('')}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 btn-icon w-8 h-8"
+              aria-label="清空搜索"
             >
-              {cat}
+              <X className="w-4 h-4" />
             </button>
-          ))}
+          )}
+        </div>
+        <div className="flex flex-nowrap gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
+          {['全部', ...DISH_CATEGORIES].map((cat) => {
+            const count = cat === '全部' ? dishes.length : categoryCounts[cat] || 0
+            const active = category === cat
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategory(cat)}
+                className={`h-8 px-3.5 rounded-full text-[13px] font-medium shrink-0 transition cursor-pointer inline-flex items-center gap-1.5 ${
+                  active
+                    ? 'bg-stone-900 text-white'
+                    : 'bg-white text-stone-600 border border-stone-200/80 hover:border-stone-300'
+                }`}
+              >
+                {cat !== '全部' && (
+                  <i className={`w-1.5 h-1.5 rounded-full ${CATEGORY_DOT[cat] || 'bg-stone-400'}`} />
+                )}
+                {cat}
+                {count > 0 && (
+                  <span className={`tabular-nums text-[11px] ${active ? 'text-white/60' : 'text-stone-400'}`}>
+                    {count}
+                  </span>
+                )}
+              </button>
+            )
+          })}
         </div>
       </div>
 
       {loading ? (
-        <div className="text-center py-16 text-stone-400 text-sm">正在加载菜品库...</div>
+        <LoadingBlock label="正在加载菜品库..." />
       ) : filtered.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-dashed border-stone-300 p-10 md:p-12 text-center space-y-3">
-          <UtensilsCrossed className="w-10 h-10 text-stone-300 mx-auto" />
-          <div className="font-medium text-stone-700">
-            {dishes.length === 0 ? '当前空间还没有录入任何菜品' : '没有匹配的菜品'}
-          </div>
-          <p className="text-sm text-stone-500 max-w-md mx-auto">
-            {dishes.length === 0
+        <EmptyState
+          icon={<UtensilsCrossed className="w-7 h-7" />}
+          title={dishes.length === 0 ? '还没有录入任何菜品' : '没有匹配的菜品'}
+          description={
+            dishes.length === 0
               ? writable
-                ? '点击下方「录入菜品」添加拿手菜，或「导入示例菜」快速体验一周菜谱规划与采买汇总。'
-                : '空间创建者或参与成员录入菜品后将在这里显示。'
-              : '试试清空搜索词或切换其他分类。'}
-          </p>
-        </div>
+                ? '录入你的拿手菜，或一键导入 10 道经典家常菜快速体验。'
+                : '空间成员录入菜品后将在这里显示。'
+              : '试试清空搜索词或切换其他分类。'
+          }
+          action={
+            dishes.length === 0 &&
+            writable && (
+              <div className="flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowSeedConfirm(true)}
+                  disabled={seeding}
+                  className="btn btn-secondary"
+                >
+                  <Sparkles className="w-4 h-4 text-brand-600" />
+                  导入示例菜
+                </button>
+                <button type="button" onClick={openCreate} className="btn btn-primary">
+                  <Plus className="w-4 h-4" />
+                  录入菜品
+                </button>
+              </div>
+            )
+          }
+        />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 md:gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
           {filtered.map((dish) => {
             const ingredients = dish.ingredients.filter((i) => i.kind === 'ingredient')
             const seasonings = dish.ingredients.filter((i) => i.kind === 'seasoning')
             return (
-              <div
-                key={dish.id}
-                className="bg-white rounded-2xl border border-stone-200/80 overflow-hidden flex flex-col justify-between hover:shadow-md hover:border-amber-200 transition"
-              >
-                {dish.image_url && (
-                  <button
-                    type="button"
-                    onClick={() => setLightboxUrl(dish.image_url || '')}
-                    className="block w-full h-40 overflow-hidden bg-stone-100 cursor-zoom-in"
-                  >
-                    <img
-                      src={dish.image_url}
-                      alt={dish.name}
-                      loading="lazy"
-                      className="w-full h-full object-cover hover:scale-[1.03] transition duration-300"
-                    />
-                  </button>
-                )}
-                <div className="p-4 md:p-5 space-y-3 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-semibold text-stone-900 text-base">{dish.name}</h3>
-                      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-stone-100 text-stone-700">
-                          {dish.category}
-                        </span>
-                        {dish.meal_types.map((m) => (
-                          <span
-                            key={m}
-                            className="text-[11px] px-2 py-0.5 rounded-md bg-amber-50 text-amber-800"
-                          >
-                            {MEAL_LABELS[m]}
-                          </span>
-                        ))}
-                      </div>
+              <div key={dish.id} className="group card p-4 flex flex-col gap-3.5">
+                <div className="flex items-start gap-3">
+                  {dish.image_url ? (
+                    <button
+                      type="button"
+                      onClick={() => setLightboxUrl(dish.image_url || '')}
+                      className="w-14 h-14 rounded-xl overflow-hidden bg-stone-100 shrink-0 cursor-zoom-in"
+                    >
+                      <img
+                        src={dish.image_url}
+                        alt={dish.name}
+                        loading="lazy"
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  ) : (
+                    <div
+                      className={`w-14 h-14 rounded-xl shrink-0 flex items-center justify-center text-lg font-bold ${
+                        CATEGORY_TINT[dish.category] || CATEGORY_TINT['其他']
+                      }`}
+                    >
+                      {dish.name.slice(0, 1)}
                     </div>
-                    {writable && (
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditing(dish)
-                            setShowModal(true)
-                          }}
-                          title="编辑"
-                          className="p-2 md:p-1.5 rounded-xl md:rounded-lg text-stone-400 hover:text-amber-700 hover:bg-amber-50 cursor-pointer"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(dish)}
-                          title="删除"
-                          className="p-2 md:p-1.5 rounded-xl md:rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-semibold text-stone-900 text-[15px] leading-snug truncate">
+                      {dish.name}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                      <span className="chip bg-stone-100 text-stone-600">
+                        <i className={`w-1.5 h-1.5 rounded-full ${CATEGORY_DOT[dish.category] || 'bg-stone-400'}`} />
+                        {dish.category}
+                      </span>
+                      {dish.meal_types.map((m) => (
+                        <span key={m} className="chip bg-stone-50 text-stone-500 border border-stone-200/70">
+                          {MEAL_LABELS[m]}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  {writable && (
+                    <div className="flex items-center -mr-1.5 -mt-1 shrink-0 md:opacity-0 md:group-hover:opacity-100 transition">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditing(dish)
+                          setShowModal(true)
+                        }}
+                        title="编辑"
+                        className="btn-icon w-8 h-8"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(dish)}
+                        title="删除"
+                        className="btn-icon w-8 h-8 hover:text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {(ingredients.length > 0 || seasonings.length > 0) && (
+                  <div className="space-y-1.5 text-[13px] leading-relaxed">
+                    {ingredients.length > 0 && (
+                      <div className="flex gap-2">
+                        <span className="text-stone-400 shrink-0">食材</span>
+                        <span className="text-stone-700">
+                          {ingredients.map((i) => `${i.name} ${formatQty(i.quantity, i.unit)}`).join(' · ')}
+                        </span>
+                      </div>
+                    )}
+                    {seasonings.length > 0 && (
+                      <div className="flex gap-2">
+                        <span className="text-stone-400 shrink-0">调料</span>
+                        <span className="text-stone-500">
+                          {seasonings.map((i) => `${i.name} ${formatQty(i.quantity, i.unit)}`).join(' · ')}
+                        </span>
                       </div>
                     )}
                   </div>
+                )}
 
-                  {ingredients.length > 0 && (
-                    <div>
-                      <div className="text-[11px] font-medium text-stone-400 mb-1">食材</div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {ingredients.map((i, idx) => (
-                          <span
-                            key={idx}
-                            className="text-xs px-2 py-0.5 rounded-lg bg-emerald-50/80 text-emerald-900 border border-emerald-100"
-                          >
-                            {i.name} {formatQty(i.quantity, i.unit)}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {seasonings.length > 0 && (
-                    <div>
-                      <div className="text-[11px] font-medium text-stone-400 mb-1">调料</div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {seasonings.map((i, idx) => (
-                          <span
-                            key={idx}
-                            className="text-xs px-2 py-0.5 rounded-lg bg-stone-100/90 text-stone-700"
-                          >
-                            {i.name} {formatQty(i.quantity, i.unit)}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {dish.notes && (
-                    <p className="text-xs text-stone-500 leading-relaxed pt-1 border-t border-stone-100">
-                      {dish.notes}
-                    </p>
-                  )}
-                </div>
+                {dish.notes && (
+                  <p className="text-xs text-stone-500 leading-relaxed pt-3 border-t border-stone-100">
+                    {dish.notes}
+                  </p>
+                )}
               </div>
             )
           })}
         </div>
       )}
 
-      {/* Mobile Sticky Bottom Action Bar (above TabBar) */}
-      {writable && (
-        <div className="md:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-3 py-2 shadow-[0_-4px_14px_rgba(0,0,0,0.05)]">
-          <div className="max-w-lg mx-auto flex items-center gap-2">
-            {canShowImport && (
-              <button
-                type="button"
-                onClick={() => setShowSeedConfirm(true)}
-                disabled={seeding}
-                className="h-11 px-3.5 rounded-xl text-xs font-medium bg-stone-100 text-stone-700 active:bg-stone-200 inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-              >
-                <Sparkles className="w-4 h-4 text-amber-600" />
-                {seeding ? '导入中...' : '导入示例菜'}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setEditing(null)
-                setShowModal(true)
-              }}
-              className="flex-1 h-11 px-4 rounded-xl text-sm font-semibold bg-amber-600 text-white active:bg-amber-700 shadow-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-5 h-5" />
-              录入菜品
-            </button>
-          </div>
-        </div>
-      )}
+      {writable && <Fab icon={<Plus className="w-5 h-5" />} label="录入菜品" onClick={openCreate} />}
 
       {/* Confirm Seed Samples Modal */}
       {showSeedConfirm && canShowImport && (
         <div
           onClick={() => !seeding && setShowSeedConfirm(false)}
-          className="fixed inset-0 z-50 bg-stone-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4"
+          className="overlay"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-stone-200 w-full sm:max-w-md p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-6 space-y-4"
+            className="sheet sm:max-w-md p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-6 space-y-4"
           >
             <div className="w-10 h-1 rounded-full bg-stone-300 mx-auto sm:hidden" />
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center shrink-0">
                   <Sparkles className="w-4 h-4" />
                 </div>
                 <div>
@@ -398,7 +423,7 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
                 type="button"
                 disabled={seeding}
                 onClick={() => void handleConfirmSeedSamples()}
-                className="col-span-2 h-11 sm:h-10 px-5 rounded-xl text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 shadow-xs cursor-pointer"
+                className="col-span-2 h-11 sm:h-10 px-5 rounded-xl text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50 shadow-xs cursor-pointer"
               >
                 {seeding ? '正在导入...' : '确认导入 10 道示例菜'}
               </button>

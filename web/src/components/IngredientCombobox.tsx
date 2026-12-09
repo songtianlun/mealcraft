@@ -203,14 +203,14 @@ export function IngredientCombobox({
                   }}
                   onMouseEnter={() => setActiveIndex(idx)}
                   className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 text-sm transition cursor-pointer ${
-                    isActive ? 'bg-amber-50/90 text-stone-900' : 'text-stone-700 hover:bg-stone-50'
+                    isActive ? 'bg-brand-50/90 text-stone-900' : 'text-stone-700 hover:bg-stone-50'
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span
                       className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
                         item.kind === 'seasoning'
-                          ? 'bg-amber-100 text-amber-800'
+                          ? 'bg-brand-100 text-brand-800'
                           : 'bg-emerald-100 text-emerald-800'
                       }`}
                     >
@@ -225,7 +225,7 @@ export function IngredientCombobox({
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <span className="text-xs text-stone-400 font-medium">{item.unit}</span>
-                    {isSelected && <Check className="w-3.5 h-3.5 text-amber-600" />}
+                    {isSelected && <Check className="w-3.5 h-3.5 text-brand-600" />}
                   </div>
                 </button>
               )
@@ -244,16 +244,16 @@ export function IngredientCombobox({
                   filtered.length > 0 ? 'border-t border-stone-100 mt-0.5' : ''
                 } ${
                   activeIndex === filtered.length
-                    ? 'bg-amber-50 text-amber-900'
-                    : 'text-amber-800 hover:bg-amber-50/70'
+                    ? 'bg-brand-50 text-brand-900'
+                    : 'text-brand-800 hover:bg-brand-50/70'
                 }`}
               >
-                <span className="w-5 h-5 rounded-md bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <span className="w-5 h-5 rounded-md bg-brand-100 text-brand-700 flex items-center justify-center shrink-0">
                   <Plus className="w-3.5 h-3.5" />
                 </span>
                 <div className="min-w-0">
                   <div className="font-medium truncate">新建原料「{trimmed}」</div>
-                  <div className="text-[11px] text-amber-700/80">自动创建并可选择单位</div>
+                  <div className="text-[11px] text-brand-700/80">自动创建并可选择单位</div>
                 </div>
               </button>
             )}
@@ -285,7 +285,7 @@ export function IngredientCombobox({
           setOpen(true)
         }}
         onKeyDown={handleKeyDown}
-        className="w-full h-10 sm:h-9 pl-2.5 pr-12 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/25 focus:border-amber-500"
+        className="w-full h-10 sm:h-9 pl-2.5 pr-12 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500"
       />
       <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
         {value && (
