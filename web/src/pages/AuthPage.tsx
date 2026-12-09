@@ -57,26 +57,27 @@ export function AuthPage({ status, onAuthenticated }: AuthPageProps) {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-amber-50/70 via-[#faf8f5] to-stone-100">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-stone-200/80 overflow-hidden">
+    <div className="relative min-h-dvh flex items-center justify-center p-4 overflow-hidden">
+      <div aria-hidden className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[760px] h-[520px] rounded-full bg-brand-200/40 blur-3xl" />
+      <div className="relative w-full max-w-[400px] bg-white/90 backdrop-blur-xl rounded-3xl shadow-[var(--shadow-float)] border border-white overflow-hidden">
         <div className="px-7 pt-8 pb-5 text-center">
           <img
             src="/brand/logo.webp"
             alt="MealCraft"
             width={64}
             height={64}
-            className="w-16 h-16 mx-auto rounded-2xl shadow-md mb-3"
+            className="w-14 h-14 mx-auto rounded-2xl shadow-[var(--shadow-brand)] mb-4"
           />
           <h1 className="text-2xl font-bold text-stone-900 tracking-tight">MealCraft</h1>
-          <p className="text-sm text-stone-500 mt-1">日常菜谱规划、饮食记录与一站式采买清单</p>
+          <p className="text-sm text-stone-500 mt-1.5">规划一周菜谱 · 记录每日饮食 · 一键采买</p>
         </div>
 
         {!status.has_admin && (
-          <div className="mx-7 mb-4 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
-            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+          <div className="mx-7 mb-4 px-4 py-3 rounded-xl bg-brand-50 border border-brand-200 text-brand-900 text-xs flex items-start gap-2.5">
+            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-brand-600" />
             <div>
               <p className="font-semibold">首次运行 · 初始化管理员</p>
-              <p className="mt-0.5 text-amber-800/90">
+              <p className="mt-0.5 text-brand-800/90">
                 第一个注册的账号将自动成为系统管理员，可在后台控制开放注册、邀请注册及用户管理。
               </p>
             </div>
@@ -84,7 +85,7 @@ export function AuthPage({ status, onAuthenticated }: AuthPageProps) {
         )}
 
         {status.has_admin && canRegister && (
-          <div className="mx-7 mb-4 grid grid-cols-2 p-1 rounded-xl bg-stone-100">
+          <div className="mx-7 mb-4 grid grid-cols-2 p-1 rounded-xl bg-stone-100/80">
             <button
               type="button"
               onClick={() => {
@@ -114,7 +115,7 @@ export function AuthPage({ status, onAuthenticated }: AuthPageProps) {
 
         <form onSubmit={handleSubmit} className="px-7 pb-8 space-y-4">
           <div>
-            <label className="block text-sm font-medium text-stone-700 mb-1">用户名</label>
+            <label className="block text-sm font-medium text-stone-700 mb-1.5">用户名</label>
             <input
               type="text"
               required
@@ -122,25 +123,25 @@ export function AuthPage({ status, onAuthenticated }: AuthPageProps) {
               placeholder="字母、数字或 . _ @ -"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+              className="field h-11"
             />
           </div>
 
           {mode === 'register' && (
             <div>
-              <label className="block text-sm font-medium text-stone-700 mb-1">昵称（可选）</label>
+              <label className="block text-sm font-medium text-stone-700 mb-1.5">昵称（可选）</label>
               <input
                 type="text"
                 placeholder="例如：大厨小明"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+                className="field h-11"
               />
             </div>
           )}
 
           <div>
-            <label className="block text-sm font-medium text-stone-700 mb-1">密码</label>
+            <label className="block text-sm font-medium text-stone-700 mb-1.5">密码</label>
             <input
               type="password"
               required
@@ -149,14 +150,14 @@ export function AuthPage({ status, onAuthenticated }: AuthPageProps) {
               placeholder={mode === 'register' ? '至少 6 位字符' : '请输入密码'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+              className="field h-11"
             />
           </div>
 
           {mode === 'register' && status.has_admin && (needInvite || inviteCode) && (
             <div>
-              <label className="block text-sm font-medium text-stone-700 mb-1 flex items-center gap-1.5">
-                <Ticket className="w-4 h-4 text-amber-600" />
+              <label className="text-sm font-medium text-stone-700 mb-1.5 flex items-center gap-1.5">
+                <Ticket className="w-4 h-4 text-brand-600" />
                 邀请码 {needInvite ? '*' : '（可选）'}
               </label>
               <input
@@ -165,7 +166,7 @@ export function AuthPage({ status, onAuthenticated }: AuthPageProps) {
                 placeholder="例如：ABCD-EFGH"
                 value={inviteCode}
                 onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 uppercase tracking-wider font-mono focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+                className="field h-11 uppercase tracking-wider font-mono"
               />
             </div>
           )}
@@ -179,7 +180,7 @@ export function AuthPage({ status, onAuthenticated }: AuthPageProps) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-medium shadow-sm disabled:opacity-50 transition flex items-center justify-center gap-2 cursor-pointer"
+            className="btn btn-primary w-full h-11 mt-2"
           >
             {mode === 'register' && <UserPlus className="w-4 h-4" />}
             {loading

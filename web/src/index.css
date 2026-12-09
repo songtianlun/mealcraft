@@ -1,13 +1,44 @@
 @import "tailwindcss";
 
+/* ------------------------------------------------------------------
+ * Design tokens
+ * A single warm "tangerine" brand ramp drives every accent in the app,
+ * so the whole palette can be tuned from here.
+ * ------------------------------------------------------------------ */
+@theme {
+  --color-brand-50: #fff7f0;
+  --color-brand-100: #ffecdb;
+  --color-brand-200: #ffd4b0;
+  --color-brand-300: #ffb57c;
+  --color-brand-400: #fb8f48;
+  --color-brand-500: #f47424;
+  --color-brand-600: #e35d14;
+  --color-brand-700: #bb4711;
+  --color-brand-800: #953a15;
+  --color-brand-900: #793215;
+  --color-brand-950: #421708;
+
+  --color-canvas: #f6f4f1;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(41 37 36 / 0.04), 0 1px 3px rgb(41 37 36 / 0.04);
+  --shadow-float: 0 8px 24px -6px rgb(41 37 36 / 0.16), 0 2px 6px rgb(41 37 36 / 0.06);
+  --shadow-brand: 0 8px 20px -6px rgb(227 93 20 / 0.45);
+}
+
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
+    background-color: var(--color-canvas);
   }
 
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    font-family: var(--font-sans);
     overscroll-behavior-y: none;
+    background-color: var(--color-canvas);
+    color: var(--color-stone-800);
   }
 
   button,
@@ -16,6 +47,104 @@
   input {
     touch-action: manipulation;
   }
+
+  ::selection {
+    background: var(--color-brand-200);
+    color: var(--color-brand-950);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-brand-600);
+  }
+}
+
+/* ------------------------------------------------------------------
+ * Reusable component classes
+ * ------------------------------------------------------------------ */
+@layer components {
+  .card {
+    @apply bg-white rounded-2xl border border-stone-200/70 shadow-[var(--shadow-card)];
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-sm font-semibold whitespace-nowrap transition select-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98];
+  }
+  .btn-sm {
+    @apply h-8 px-3 rounded-lg text-xs;
+  }
+  .btn-primary {
+    @apply bg-brand-600 text-white hover:bg-brand-700 shadow-[var(--shadow-brand)];
+  }
+  .btn-secondary {
+    @apply bg-white text-stone-700 border border-stone-200 hover:bg-stone-50 hover:border-stone-300;
+  }
+  .btn-soft {
+    @apply bg-brand-50 text-brand-700 hover:bg-brand-100;
+  }
+  .btn-ghost {
+    @apply text-stone-600 hover:text-stone-900 hover:bg-stone-100;
+  }
+  .btn-icon {
+    @apply inline-flex items-center justify-center w-9 h-9 rounded-xl text-stone-500 hover:text-stone-900 hover:bg-stone-100 transition cursor-pointer;
+  }
+
+  .field {
+    @apply w-full h-10 px-3.5 rounded-xl border border-stone-200 bg-white text-sm text-stone-800 placeholder:text-stone-400 transition focus:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium;
+  }
+
+  .section-label {
+    @apply text-[11px] font-semibold uppercase tracking-wider text-stone-400;
+  }
+
+  /* Bottom sheet on mobile, centered dialog on larger screens. */
+  .overlay {
+    @apply fixed inset-0 z-50 bg-stone-950/40 backdrop-blur-[3px] flex items-end sm:items-center justify-center sm:p-4;
+    animation: fade-in 0.15s ease-out;
+  }
+  .sheet {
+    @apply bg-white w-full rounded-t-3xl sm:rounded-2xl shadow-2xl;
+    animation: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+.animate-pop-in {
+  animation: pop-in 0.14s ease-out;
 }
 
 .no-scrollbar::-webkit-scrollbar {

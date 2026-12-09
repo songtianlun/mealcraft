@@ -146,12 +146,12 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-stone-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4"
+      className="overlay"
     >
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-stone-200 w-full sm:max-w-2xl max-h-[92dvh] sm:max-h-[90vh] flex flex-col overflow-hidden"
+        className="sheet sm:max-w-2xl max-h-[92dvh] sm:max-h-[90vh] flex flex-col overflow-hidden"
       >
         {/* Fixed Header */}
         <div className="px-5 pt-3 sm:pt-4 pb-3 border-b border-stone-100 shrink-0">
@@ -179,7 +179,7 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="例如：本周采购菜单"
-                className="w-full h-9 px-3 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+                className="w-full h-9 px-3 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500"
               />
             </div>
             <div className="col-span-7 sm:col-span-4">
@@ -188,7 +188,7 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
+                className="w-full h-9 px-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500"
               />
             </div>
             <div className="col-span-5 sm:col-span-2">
@@ -213,7 +213,7 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
             <button
               type="button"
               onClick={() => applyPreset('weekday-dinner-weekend-lunch')}
-              className="text-xs px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200/70 shrink-0 cursor-pointer"
+              className="text-xs px-2.5 py-1 rounded-full bg-brand-50 text-brand-800 hover:bg-brand-100 border border-brand-200/70 shrink-0 cursor-pointer"
             >
               一~五晚餐 + 周末午餐
             </button>
@@ -259,11 +259,11 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
                       type="button"
                       onClick={() => toggleDay(day)}
                       className={`px-3 py-2 text-left text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
-                        dayOn ? 'text-amber-800' : 'text-stone-400'
+                        dayOn ? 'text-brand-800' : 'text-stone-400'
                       }`}
                     >
                       <span
-                        className={`w-2 h-2 rounded-full ${dayOn ? 'bg-amber-500' : 'bg-stone-200'}`}
+                        className={`w-2 h-2 rounded-full ${dayOn ? 'bg-brand-500' : 'bg-stone-200'}`}
                       />
                       {DAY_LABELS[day]}
                     </button>
@@ -273,11 +273,11 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
                       return (
                         <div key={meal} className="px-1.5 py-1.5 flex justify-center">
                           {checked ? (
-                            <div className="inline-flex items-center gap-1 px-1.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-900">
+                            <div className="inline-flex items-center gap-1 px-1.5 py-1 rounded-lg bg-brand-50 border border-brand-300 text-brand-900">
                               <button
                                 type="button"
                                 onClick={() => changeCount(day, meal, -1)}
-                                className="w-5 h-5 rounded bg-white border border-amber-200 flex items-center justify-center hover:bg-amber-100 cursor-pointer"
+                                className="w-5 h-5 rounded bg-white border border-brand-200 flex items-center justify-center hover:bg-brand-100 cursor-pointer"
                               >
                                 <Minus className="w-3 h-3" />
                               </button>
@@ -287,7 +287,7 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
                               <button
                                 type="button"
                                 onClick={() => changeCount(day, meal, 1)}
-                                className="w-5 h-5 rounded bg-white border border-amber-200 flex items-center justify-center hover:bg-amber-100 cursor-pointer"
+                                className="w-5 h-5 rounded bg-white border border-brand-200 flex items-center justify-center hover:bg-brand-100 cursor-pointer"
                               >
                                 <Plus className="w-3 h-3" />
                               </button>
@@ -296,7 +296,7 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
                             <button
                               type="button"
                               onClick={() => toggleSlot(day, meal)}
-                              className="w-16 h-7 rounded-lg border border-dashed border-stone-200 text-[11px] text-stone-300 hover:border-amber-300 hover:text-amber-700 hover:bg-amber-50/40 transition cursor-pointer"
+                              className="w-16 h-7 rounded-lg border border-dashed border-stone-200 text-[11px] text-stone-300 hover:border-brand-300 hover:text-brand-700 hover:bg-brand-50/40 transition cursor-pointer"
                             >
                               +
                             </button>
@@ -321,7 +321,7 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
                     type="button"
                     onClick={() => toggleDay(d)}
                     className={`h-9 rounded-xl text-xs font-semibold transition active:scale-95 cursor-pointer ${
-                      active ? 'bg-amber-600 text-white' : 'bg-stone-100 text-stone-500'
+                      active ? 'bg-brand-600 text-white' : 'bg-stone-100 text-stone-500'
                     }`}
                   >
                     {DAY_LABELS[d].slice(1)}
@@ -343,7 +343,7 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
                           key={meal}
                           className={`h-9 rounded-lg border px-2 flex items-center justify-between gap-1 ${
                             checked
-                              ? 'border-amber-400 bg-amber-50/80 text-amber-900'
+                              ? 'border-brand-400 bg-brand-50/80 text-brand-900'
                               : 'border-stone-200 bg-stone-50/40 text-stone-500'
                           }`}
                         >
@@ -359,7 +359,7 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
                               <button
                                 type="button"
                                 onClick={() => changeCount(day, meal, -1)}
-                                className="w-6 h-6 rounded bg-white border border-amber-300 flex items-center justify-center active:bg-amber-100 cursor-pointer"
+                                className="w-6 h-6 rounded bg-white border border-brand-300 flex items-center justify-center active:bg-brand-100 cursor-pointer"
                               >
                                 <Minus className="w-3 h-3" />
                               </button>
@@ -369,7 +369,7 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
                               <button
                                 type="button"
                                 onClick={() => changeCount(day, meal, 1)}
-                                className="w-6 h-6 rounded bg-white border border-amber-300 flex items-center justify-center active:bg-amber-100 cursor-pointer"
+                                className="w-6 h-6 rounded bg-white border border-brand-300 flex items-center justify-center active:bg-brand-100 cursor-pointer"
                               >
                                 <Plus className="w-3 h-3" />
                               </button>
@@ -400,7 +400,7 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
           <div className="text-xs text-stone-500 text-center sm:text-left tabular-nums">
             已选 <span className="font-semibold text-stone-800">{selectedDays.size}</span> 天 ·{' '}
             <span className="font-semibold text-stone-800">{slots.length}</span> 顿 · 共{' '}
-            <span className="font-semibold text-amber-700">{totalDishes}</span> 道菜
+            <span className="font-semibold text-brand-700">{totalDishes}</span> 道菜
           </div>
           <div className="grid grid-cols-3 sm:flex items-center gap-2">
             <button
@@ -413,7 +413,7 @@ export function PlanCreateModal({ onClose, onCreate }: PlanCreateModalProps) {
             <button
               type="submit"
               disabled={submitting || slots.length === 0}
-              className="col-span-2 inline-flex items-center justify-center gap-1.5 h-10 px-5 rounded-xl text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 shadow-xs cursor-pointer"
+              className="col-span-2 inline-flex items-center justify-center gap-1.5 h-10 px-5 rounded-xl text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50 shadow-xs cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
               {submitting ? '正在生成...' : '自动生成菜谱'}

@@ -220,11 +220,11 @@ export function SpaceManageModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-stone-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4"
+      className="overlay"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-stone-200 w-full sm:max-w-2xl max-h-[92dvh] sm:max-h-[88vh] flex flex-col overflow-hidden"
+        className="sheet sm:max-w-2xl max-h-[92dvh] sm:max-h-[88vh] flex flex-col overflow-hidden"
       >
         {/* Header */}
         <div className="px-5 sm:px-6 pt-3 sm:pt-4 pb-3 border-b border-stone-100 shrink-0">
@@ -329,7 +329,7 @@ export function SpaceManageModal({
                         <span
                           className={`text-[11px] font-medium px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${
                             m.role === 'owner'
-                              ? 'bg-amber-100 text-amber-800'
+                              ? 'bg-brand-100 text-brand-800'
                               : m.role === 'editor'
                               ? 'bg-emerald-100 text-emerald-800'
                               : 'bg-sky-100 text-sky-800'
@@ -437,8 +437,8 @@ export function SpaceManageModal({
                             onClick={() => setInviteUsername(c.username)}
                             className={`text-xs px-2.5 py-1.5 rounded-lg border transition cursor-pointer ${
                               inviteUsername === c.username
-                                ? 'bg-amber-600 text-white border-amber-600'
-                                : 'bg-white text-stone-700 border-stone-200 hover:border-amber-400'
+                                ? 'bg-brand-600 text-white border-brand-600'
+                                : 'bg-white text-stone-700 border-stone-200 hover:border-brand-400'
                             }`}
                           >
                             {c.display_name || c.username} (@{c.username})
@@ -487,7 +487,7 @@ export function SpaceManageModal({
                 <button
                   type="submit"
                   disabled={inviting}
-                  className="w-full h-11 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm disabled:opacity-50 cursor-pointer"
+                  className="w-full h-11 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm disabled:opacity-50 cursor-pointer"
                 >
                   {inviting
                     ? '处理中...'
@@ -564,7 +564,7 @@ export function SpaceManageModal({
                                 <button
                                   type="button"
                                   onClick={() => copyText(`u-${inv.id}`, shareUrl)}
-                                  className="h-8 px-2.5 rounded-lg text-xs bg-amber-50 text-amber-800 inline-flex items-center gap-1 cursor-pointer"
+                                  className="h-8 px-2.5 rounded-lg text-xs bg-brand-50 text-brand-800 inline-flex items-center gap-1 cursor-pointer"
                                 >
                                   {copiedId === `u-${inv.id}` ? (
                                     <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -603,7 +603,7 @@ export function SpaceManageModal({
                       maxLength={40}
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="w-full h-11 px-3.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+                      className="w-full h-11 px-3.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500"
                     />
                   </div>
                   <div>
@@ -613,13 +613,13 @@ export function SpaceManageModal({
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="例如：工作日一家三口晚饭菜单"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={savingSettings}
-                    className="w-full sm:w-auto h-11 px-6 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                    className="w-full sm:w-auto h-11 px-6 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
                   >
                     {savingSettings ? '保存中...' : '保存空间信息'}
                   </button>

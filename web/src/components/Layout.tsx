@@ -3,7 +3,7 @@ import {
   CalendarDays,
   Check,
   ChefHat,
-  ChevronDown,
+  ChevronsUpDown,
   Eye,
   Home,
   KeyRound,
@@ -37,6 +37,30 @@ interface LayoutProps {
   children: ReactNode
 }
 
+interface NavItem {
+  tab: NavTab
+  label: string
+  short: string
+  icon: typeof Utensils
+  badge?: number
+}
+
+function SpaceIcon({ kind, className = 'w-4 h-4' }: { kind?: Space['kind']; className?: string }) {
+  if (kind === 'global') return <Home className={className} />
+  if (kind === 'personal') return <UserIcon className={className} />
+  return <Users className={className} />
+}
+
+const SPACE_TINT: Record<Space['kind'], string> = {
+  global: 'bg-brand-100 text-brand-700',
+  personal: 'bg-emerald-100 text-emerald-700',
+  custom: 'bg-sky-100 text-sky-700',
+}
+
+function spaceTint(kind?: Space['kind']) {
+  return (kind && SPACE_TINT[kind]) || SPACE_TINT.custom
+}
+
 export function Layout({
   user,
   spaces,
@@ -50,12 +74,26 @@ export function Layout({
 }: LayoutProps) {
   const [showPwdModal, setShowPwdModal] = useState(false)
   const [showSpaceSwitcher, setShowSpaceSwitcher] = useState(false)
+  const [showAccountMenu, setShowAccountMenu] = useState(false)
   const [switchingId, setSwitchingId] = useState<number | null>(null)
   const [oldPwd, setOldPwd] = useState('')
   const [newPwd, setNewPwd] = useState('')
   const [pwdMsg, setPwdMsg] = useState('')
   const [pwdErr, setPwdErr] = useState('')
   const [savingPwd, setSavingPwd] = useState(false)
+
+  const displayName = user.display_name || user.username
+  const initial = displayName.trim().slice(0, 1).toUpperCase() || 'U'
+
+  const navItems: NavItem[] = [
+    { tab: 'logs', label: '今日饮食', short: '饮食', icon: Utensils },
+    { tab: 'planner', label: '菜谱规划', short: '规划', icon: CalendarDays },
+    { tab: 'dishes', label: '菜品库', short: '菜品', icon: ChefHat },
+    { tab: 'spaces', label: '家庭空间', short: '家庭', icon: Home, badge: pendingInviteCount },
+  ]
+  if (user.role === 'admin') {
+    navItems.push({ tab: 'admin', label: '系统管理', short: '管理', icon: ShieldCheck })
+  }
 
   async function handleChangePassword(e: React.FormEvent) {
     e.preventDefault()
@@ -92,203 +130,287 @@ export function Layout({
     }
   }
 
-  const spaceIcon = (kind?: Space['kind']) => {
-    if (kind === 'global') return <Home className="w-4 h-4 text-amber-600 shrink-0" />
-    if (kind === 'personal') return <UserIcon className="w-4 h-4 text-emerald-600 shrink-0" />
-    return <Users className="w-4 h-4 text-sky-600 shrink-0" />
+  function openPasswordModal() {
+    setShowAccountMenu(false)
+    setPwdErr('')
+    setPwdMsg('')
+    setShowPwdModal(true)
   }
 
+  const avatar = (size: string) => (
+    <span
+      className={`${size} rounded-full bg-gradient-to-br from-brand-400 to-brand-600 text-white font-semibold flex items-center justify-center shrink-0`}
+    >
+      {initial}
+    </span>
+  )
+
+  const accountMenu = showAccountMenu && (
+    <>
+      <div className="fixed inset-0 z-40" onClick={() => setShowAccountMenu(false)} />
+      <div className="absolute z-50 w-60 bg-white rounded-2xl shadow-[var(--shadow-float)] border border-stone-200/80 p-1.5 animate-pop-in right-0 top-full mt-2 lg:right-auto lg:left-0 lg:top-auto lg:bottom-full lg:mt-0 lg:mb-2">
+        <div className="px-3 py-2.5 flex items-center gap-2.5">
+          {avatar('w-9 h-9 text-sm')}
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-stone-900 truncate">{displayName}</div>
+            <div className="text-xs text-stone-500 truncate">
+              @{user.username}
+              {user.role === 'admin' && ' · 管理员'}
+            </div>
+          </div>
+        </div>
+        <div className="h-px bg-stone-100 my-1" />
+        <button
+          type="button"
+          onClick={openPasswordModal}
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-stone-700 hover:bg-stone-100 cursor-pointer"
+        >
+          <KeyRound className="w-4 h-4 text-stone-400" />
+          修改密码
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setShowAccountMenu(false)
+            onLogout()
+          }}
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-red-600 hover:bg-red-50 cursor-pointer"
+        >
+          <LogOut className="w-4 h-4" />
+          退出登录
+        </button>
+      </div>
+    </>
+  )
+
   return (
-    <div className="min-h-dvh flex flex-col">
-      {/* Top Header */}
-      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-stone-200/80">
-        <div className="max-w-6xl mx-auto px-3.5 sm:px-6 h-14 md:h-16 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 md:gap-5 min-w-0">
+    <div className="min-h-dvh">
+      {/* ---------- Desktop sidebar ---------- */}
+      <aside className="hidden lg:flex fixed inset-y-0 left-0 z-30 w-64 flex-col border-r border-stone-200/70 bg-white/60 backdrop-blur-xl">
+        <button
+          type="button"
+          onClick={() => onSelectTab('logs')}
+          className="flex items-center gap-2.5 px-6 h-16 shrink-0 cursor-pointer"
+        >
+          <img
+            src="/brand/logo.webp"
+            alt="MealCraft"
+            width={32}
+            height={32}
+            className="w-8 h-8 rounded-[10px] shadow-sm"
+          />
+          <span className="font-bold text-[17px] text-stone-900 tracking-tight">MealCraft</span>
+        </button>
+
+        {currentSpace && (
+          <div className="px-3 pb-3">
+            <button
+              type="button"
+              onClick={() => setShowSpaceSwitcher(true)}
+              className="w-full flex items-center gap-2.5 p-2 rounded-xl bg-white border border-stone-200/80 shadow-[var(--shadow-card)] hover:border-stone-300 transition cursor-pointer text-left"
+            >
+              <span
+                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${spaceTint(
+                  currentSpace.kind
+                )}`}
+              >
+                <SpaceIcon kind={currentSpace.kind} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-semibold text-stone-900 truncate">
+                  {currentSpace.name}
+                </span>
+                <span className="block text-[11px] text-stone-500 truncate">
+                  {SPACE_KIND_LABELS[currentSpace.kind]} · {SPACE_ROLE_LABELS[currentSpace.my_role]}
+                </span>
+              </span>
+              <ChevronsUpDown className="w-4 h-4 text-stone-400 shrink-0" />
+            </button>
+          </div>
+        )}
+
+        <nav aria-label="主导航" className="flex-1 overflow-y-auto px-3 py-2 space-y-0.5">
+          {navItems.map((item) => {
+            const Icon = item.icon
+            const active = activeTab === item.tab
+            return (
+              <button
+                key={item.tab}
+                type="button"
+                onClick={() => onSelectTab(item.tab)}
+                aria-current={active ? 'page' : undefined}
+                className={`w-full flex items-center gap-3 h-10 px-3 rounded-xl text-sm transition cursor-pointer ${
+                  active
+                    ? 'bg-brand-50 text-brand-700 font-semibold'
+                    : 'text-stone-600 font-medium hover:bg-stone-100 hover:text-stone-900'
+                }`}
+              >
+                <Icon className={`w-[18px] h-[18px] ${active ? 'text-brand-600' : 'text-stone-400'}`} />
+                <span className="flex-1 text-left">{item.label}</span>
+                {item.badge ? (
+                  <span className="min-w-5 h-5 px-1.5 rounded-full bg-red-500 text-white text-[11px] font-semibold flex items-center justify-center">
+                    {item.badge}
+                  </span>
+                ) : null}
+              </button>
+            )
+          })}
+        </nav>
+
+        <div className="relative p-3 border-t border-stone-200/70">
+          <button
+            type="button"
+            onClick={() => setShowAccountMenu((v) => !v)}
+            className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-stone-100 transition cursor-pointer text-left"
+          >
+            {avatar('w-8 h-8 text-sm')}
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13px] font-semibold text-stone-900 truncate">
+                {displayName}
+              </span>
+              <span className="block text-[11px] text-stone-500 truncate">
+                {user.role === 'admin' ? '管理员' : '成员'}
+              </span>
+            </span>
+            <ChevronsUpDown className="w-4 h-4 text-stone-400 shrink-0" />
+          </button>
+          {accountMenu}
+        </div>
+      </aside>
+
+      {/* ---------- Mobile / tablet top bar ---------- */}
+      <header className="lg:hidden sticky top-0 z-30 bg-canvas/85 backdrop-blur-xl border-b border-stone-200/60">
+        <div className="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => onSelectTab('logs')}
-              className="flex items-center gap-2 text-left group cursor-pointer shrink-0"
+              className="shrink-0 cursor-pointer"
+              aria-label="MealCraft 首页"
             >
               <img
                 src="/brand/logo.webp"
                 alt="MealCraft"
-                width={36}
-                height={36}
-                className="w-8 h-8 md:w-9 md:h-9 rounded-xl shadow-sm group-hover:scale-[1.04] transition"
+                width={32}
+                height={32}
+                className="w-8 h-8 rounded-[10px] shadow-sm"
               />
-              <div className="hidden sm:block">
-                <div className="font-bold text-stone-900 text-sm md:text-base leading-tight tracking-tight">
-                  MealCraft
-                </div>
-              </div>
             </button>
-
-            {/* Quick Space Switcher Pill */}
             {currentSpace && (
               <button
                 type="button"
                 onClick={() => setShowSpaceSwitcher(true)}
-                className="flex items-center gap-1.5 max-w-[190px] sm:max-w-[230px] px-2.5 py-1.5 rounded-xl bg-stone-100/90 hover:bg-amber-50 border border-stone-200/80 hover:border-amber-300/80 transition cursor-pointer min-w-0"
-                title="点击切换家庭/菜谱空间"
+                className="flex items-center gap-1.5 min-w-0 h-8 pl-1 pr-2 rounded-full bg-white border border-stone-200/80 shadow-[var(--shadow-card)] cursor-pointer"
               >
-                {spaceIcon(currentSpace.kind)}
-                <span className="text-xs sm:text-sm font-semibold text-stone-800 truncate">
+                <span
+                  className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${spaceTint(
+                    currentSpace.kind
+                  )}`}
+                >
+                  <SpaceIcon kind={currentSpace.kind} className="w-3.5 h-3.5" />
+                </span>
+                <span className="text-[13px] font-semibold text-stone-800 truncate max-w-[45vw]">
                   {currentSpace.name}
                 </span>
                 {currentSpace.my_role === 'viewer' && (
-                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 shrink-0">
-                    旁观
-                  </span>
+                  <Eye className="w-3.5 h-3.5 text-sky-600 shrink-0" />
                 )}
-                <ChevronDown className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                <ChevronsUpDown className="w-3.5 h-3.5 text-stone-400 shrink-0" />
               </button>
             )}
-
-            <nav className="hidden md:flex items-center gap-1">
-              <DesktopNavButton
-                active={activeTab === 'logs'}
-                onClick={() => onSelectTab('logs')}
-                icon={<Utensils className="w-4 h-4" />}
-                label="今日饮食"
-              />
-              <DesktopNavButton
-                active={activeTab === 'planner'}
-                onClick={() => onSelectTab('planner')}
-                icon={<CalendarDays className="w-4 h-4" />}
-                label="菜谱规划"
-              />
-              <DesktopNavButton
-                active={activeTab === 'dishes'}
-                onClick={() => onSelectTab('dishes')}
-                icon={<ChefHat className="w-4 h-4" />}
-                label="菜品库"
-              />
-              <DesktopNavButton
-                active={activeTab === 'spaces'}
-                onClick={() => onSelectTab('spaces')}
-                icon={<Home className="w-4 h-4" />}
-                label="家庭空间"
-                badge={pendingInviteCount}
-              />
-              {user.role === 'admin' && (
-                <DesktopNavButton
-                  active={activeTab === 'admin'}
-                  onClick={() => onSelectTab('admin')}
-                  icon={<ShieldCheck className="w-4 h-4" />}
-                  label="系统管理"
-                />
-              )}
-            </nav>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            <div className="hidden lg:flex items-center gap-1.5 text-sm text-stone-600 bg-stone-100/80 px-3 py-1.5 rounded-full">
-              <span className="font-medium text-stone-800">{user.display_name || user.username}</span>
-              {user.role === 'admin' && (
-                <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
-                  管理员
-                </span>
-              )}
-            </div>
+          <div className="relative shrink-0">
             <button
               type="button"
-              onClick={() => setShowPwdModal(true)}
-              title="修改密码"
-              className="p-2 rounded-xl text-stone-500 hover:text-stone-800 hover:bg-stone-100 active:bg-stone-200 transition cursor-pointer"
+              onClick={() => setShowAccountMenu((v) => !v)}
+              aria-label="账户菜单"
+              className="rounded-full cursor-pointer ring-2 ring-white shadow-sm"
             >
-              <KeyRound className="w-4 h-4" />
+              {avatar('w-8 h-8 text-sm')}
             </button>
-            <button
-              type="button"
-              onClick={onLogout}
-              title="退出登录"
-              className="p-2 rounded-xl text-stone-500 hover:text-red-600 hover:bg-red-50 active:bg-red-100 transition cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
+            <div className="lg:hidden">{accountMenu}</div>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-5 pb-40 md:py-6">
-        {children}
+      {/* ---------- Main ---------- */}
+      <main className="lg:pl-64">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 pt-5 pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pt-9 lg:pb-12">
+          {children}
+        </div>
       </main>
 
-      {/* Mobile Bottom Tab Bar */}
+      {/* ---------- Mobile bottom tab bar ---------- */}
       <nav
         aria-label="主导航"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200/90 shadow-[0_-4px_16px_rgba(0,0,0,0.04)] pb-[env(safe-area-inset-bottom)]"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/90 backdrop-blur-xl border-t border-stone-200/70 pb-[env(safe-area-inset-bottom)]"
       >
         <div
-          className={`grid ${
-            user.role === 'admin' ? 'grid-cols-5' : 'grid-cols-4'
-          } h-16 max-w-lg mx-auto px-1`}
+          className="grid h-16 max-w-lg mx-auto"
+          style={{ gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))` }}
         >
-          <MobileTabButton
-            active={activeTab === 'logs'}
-            onClick={() => onSelectTab('logs')}
-            icon={<Utensils className="w-5 h-5" />}
-            label="饮食"
-          />
-          <MobileTabButton
-            active={activeTab === 'planner'}
-            onClick={() => onSelectTab('planner')}
-            icon={<CalendarDays className="w-5 h-5" />}
-            label="规划"
-          />
-          <MobileTabButton
-            active={activeTab === 'dishes'}
-            onClick={() => onSelectTab('dishes')}
-            icon={<ChefHat className="w-5 h-5" />}
-            label="菜品库"
-          />
-          <MobileTabButton
-            active={activeTab === 'spaces'}
-            onClick={() => onSelectTab('spaces')}
-            icon={<Home className="w-5 h-5" />}
-            label="家庭"
-            badge={pendingInviteCount}
-          />
-          {user.role === 'admin' && (
-            <MobileTabButton
-              active={activeTab === 'admin'}
-              onClick={() => onSelectTab('admin')}
-              icon={<ShieldCheck className="w-5 h-5" />}
-              label="管理"
-            />
-          )}
+          {navItems.map((item) => {
+            const Icon = item.icon
+            const active = activeTab === item.tab
+            return (
+              <button
+                key={item.tab}
+                type="button"
+                onClick={() => onSelectTab(item.tab)}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center gap-1 transition active:scale-95 cursor-pointer ${
+                  active ? 'text-brand-600' : 'text-stone-400'
+                }`}
+              >
+                <span
+                  className={`absolute top-0 h-0.5 w-8 rounded-full transition ${
+                    active ? 'bg-brand-500' : 'bg-transparent'
+                  }`}
+                />
+                <span className="relative">
+                  <Icon className="w-[22px] h-[22px]" strokeWidth={active ? 2.2 : 1.8} />
+                  {item.badge ? (
+                    <span className="absolute -top-1 -right-2 min-w-4 h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white">
+                      {item.badge}
+                    </span>
+                  ) : null}
+                </span>
+                <span className={`text-[11px] leading-none ${active ? 'font-semibold' : 'font-medium'}`}>
+                  {item.short}
+                </span>
+              </button>
+            )
+          })}
         </div>
       </nav>
 
-      {/* Space Switcher Sheet / Modal */}
+      {/* ---------- Space switcher ---------- */}
       {showSpaceSwitcher && (
-        <div
-          onClick={() => setShowSpaceSwitcher(false)}
-          className="fixed inset-0 z-50 bg-stone-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4"
-        >
+        <div onClick={() => setShowSpaceSwitcher(false)} className="overlay">
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-stone-200 w-full sm:max-w-md max-h-[82dvh] flex flex-col overflow-hidden"
+            className="sheet sm:max-w-md max-h-[82dvh] flex flex-col overflow-hidden"
           >
-            <div className="px-5 pt-3 sm:pt-4 pb-3 border-b border-stone-100 shrink-0">
+            <div className="px-5 pt-3 sm:pt-5 pb-3 shrink-0">
               <div className="w-10 h-1 rounded-full bg-stone-300 mx-auto mb-3 sm:hidden" />
-              <div className="flex items-center justify-between">
+              <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-semibold text-stone-900">切换家庭 / 菜谱空间</h3>
-                  <p className="text-xs text-stone-500 mt-0.5">切换后服务器将记住本次空间作为下次默认入口</p>
+                  <h3 className="text-base font-semibold text-stone-900">切换空间</h3>
+                  <p className="text-xs text-stone-500 mt-0.5">下次登录将默认进入所选空间</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowSpaceSwitcher(false)}
-                  className="p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer"
+                  className="btn-icon -mr-2 -mt-1"
+                  aria-label="关闭"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
+            <div className="flex-1 overflow-y-auto px-3 pb-2 space-y-1">
               {spaces.map((sp) => {
                 const isActive = sp.id === currentSpace?.id
                 return (
@@ -297,55 +419,51 @@ export function Layout({
                     type="button"
                     disabled={switchingId !== null}
                     onClick={() => handlePickSpace(sp.id)}
-                    className={`w-full text-left px-3.5 py-3 rounded-2xl border flex items-center justify-between gap-3 transition cursor-pointer ${
-                      isActive
-                        ? 'bg-amber-50/90 border-amber-300'
-                        : 'bg-white border-stone-200/70 hover:bg-stone-50'
+                    className={`w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-3 transition cursor-pointer ${
+                      isActive ? 'bg-brand-50' : 'hover:bg-stone-50'
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-stone-100 flex items-center justify-center shrink-0">
-                        {spaceIcon(sp.kind)}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold text-sm text-stone-900 truncate">
-                            {sp.name}
-                          </span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-stone-600 shrink-0">
-                            {SPACE_KIND_LABELS[sp.kind]}
-                          </span>
-                        </div>
-                        <div className="text-xs text-stone-500 mt-0.5 flex items-center gap-2">
-                          <span>{sp.dish_count} 道菜 · {sp.plan_count} 份规划</span>
-                          <span className="inline-flex items-center gap-0.5 text-amber-700 font-medium">
-                            {sp.my_role === 'viewer' && <Eye className="w-3 h-3" />}
-                            {SPACE_ROLE_LABELS[sp.my_role]}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    {isActive && (
-                      <div className="w-6 h-6 rounded-full bg-amber-600 text-white flex items-center justify-center shrink-0">
+                    <span
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${spaceTint(
+                        sp.kind
+                      )}`}
+                    >
+                      <SpaceIcon kind={sp.kind} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="font-semibold text-sm text-stone-900 truncate">{sp.name}</span>
+                        <span className="chip bg-stone-100 text-stone-500 shrink-0">
+                          {SPACE_KIND_LABELS[sp.kind]}
+                        </span>
+                      </span>
+                      <span className="block text-xs text-stone-500 mt-0.5">
+                        {sp.dish_count} 道菜 · {sp.plan_count} 份规划 · {SPACE_ROLE_LABELS[sp.my_role]}
+                      </span>
+                    </span>
+                    {switchingId === sp.id ? (
+                      <span className="w-5 h-5 rounded-full border-2 border-stone-200 border-t-brand-500 animate-spin shrink-0" />
+                    ) : isActive ? (
+                      <span className="w-6 h-6 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0">
                         <Check className="w-3.5 h-3.5" />
-                      </div>
-                    )}
+                      </span>
+                    ) : null}
                   </button>
                 )
               })}
             </div>
 
-            <div className="px-4 pt-2.5 pb-[calc(0.9rem+env(safe-area-inset-bottom))] sm:py-3 border-t border-stone-100 shrink-0">
+            <div className="px-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4 border-t border-stone-100 shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   setShowSpaceSwitcher(false)
                   onSelectTab('spaces')
                 }}
-                className="w-full h-11 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-sm font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="btn btn-ghost w-full mt-1"
               >
                 <Settings2 className="w-4 h-4" />
-                管理家庭空间与成员邀请
+                管理空间与成员
                 {pendingInviteCount > 0 && (
                   <span className="ml-1 px-1.5 py-0.5 text-[11px] rounded-full bg-red-500 text-white font-semibold">
                     {pendingInviteCount}
@@ -357,58 +475,55 @@ export function Layout({
         </div>
       )}
 
-      {/* Password Modal */}
+      {/* ---------- Password ---------- */}
       {showPwdModal && (
-        <div className="fixed inset-0 z-50 bg-stone-900/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-stone-200 w-full sm:max-w-sm p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-6">
+        <div className="overlay" onClick={() => setShowPwdModal(false)}>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="sheet sm:max-w-sm p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-6"
+          >
             <div className="w-10 h-1 rounded-full bg-stone-300 mx-auto mb-4 sm:hidden" />
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between mb-5">
               <h3 className="text-lg font-semibold text-stone-900">修改密码</h3>
               <button
                 type="button"
                 onClick={() => setShowPwdModal(false)}
-                className="p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer"
+                className="btn-icon -mr-2"
+                aria-label="关闭"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={handleChangePassword} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-stone-700 mb-1">原密码</label>
+              <label className="block">
+                <span className="block text-sm font-medium text-stone-700 mb-1.5">原密码</span>
                 <input
                   type="password"
                   required
                   value={oldPwd}
                   onChange={(e) => setOldPwd(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+                  className="field h-11"
                 />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-stone-700 mb-1">新密码（至少 6 位）</label>
+              </label>
+              <label className="block">
+                <span className="block text-sm font-medium text-stone-700 mb-1.5">新密码</span>
                 <input
                   type="password"
                   required
                   minLength={6}
+                  placeholder="至少 6 位"
                   value={newPwd}
                   onChange={(e) => setNewPwd(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+                  className="field h-11"
                 />
-              </div>
+              </label>
               {pwdErr && <p className="text-sm text-red-600">{pwdErr}</p>}
               {pwdMsg && <p className="text-sm text-emerald-700">{pwdMsg}</p>}
-              <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowPwdModal(false)}
-                  className="px-4 py-2.5 sm:py-2 rounded-xl text-sm font-medium text-stone-600 bg-stone-100 sm:bg-transparent hover:bg-stone-200 sm:hover:bg-stone-100 cursor-pointer"
-                >
+              <div className="grid grid-cols-2 gap-2 pt-2">
+                <button type="button" onClick={() => setShowPwdModal(false)} className="btn btn-secondary">
                   取消
                 </button>
-                <button
-                  type="submit"
-                  disabled={savingPwd}
-                  className="px-4 py-2.5 sm:py-2 rounded-xl text-sm font-medium bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 cursor-pointer"
-                >
+                <button type="submit" disabled={savingPwd} className="btn btn-primary">
                   {savingPwd ? '保存中...' : '确认修改'}
                 </button>
               </div>
@@ -417,77 +532,5 @@ export function Layout({
         </div>
       )}
     </div>
-  )
-}
-
-function DesktopNavButton({
-  active,
-  onClick,
-  icon,
-  label,
-  badge,
-}: {
-  active: boolean
-  onClick: () => void
-  icon: ReactNode
-  label: string
-  badge?: number
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition cursor-pointer ${
-        active
-          ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200/80'
-          : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
-      }`}
-    >
-      {icon}
-      <span>{label}</span>
-      {badge && badge > 0 ? (
-        <span className="px-1.5 py-0.2 text-[11px] rounded-full bg-red-500 text-white font-semibold">
-          {badge}
-        </span>
-      ) : null}
-    </button>
-  )
-}
-
-function MobileTabButton({
-  active,
-  onClick,
-  icon,
-  label,
-  badge,
-}: {
-  active: boolean
-  onClick: () => void
-  icon: ReactNode
-  label: string
-  badge?: number
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`relative flex flex-col items-center justify-center gap-1 rounded-xl my-1 transition active:scale-95 cursor-pointer ${
-        active ? 'text-amber-700 font-semibold' : 'text-stone-500 font-medium'
-      }`}
-    >
-      <div
-        className={`relative px-3.5 py-1 rounded-full transition ${
-          active ? 'bg-amber-100/90 text-amber-700' : 'text-stone-500'
-        }`}
-      >
-        {icon}
-        {badge && badge > 0 ? (
-          <span className="absolute -top-0.5 right-1 min-w-4 h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
-            {badge}
-          </span>
-        ) : null}
-      </div>
-      <span className="text-[11px] leading-none">{label}</span>
-    </button>
   )
 }

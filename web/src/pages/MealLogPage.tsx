@@ -1,22 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  CalendarDays,
   Camera,
   ChevronLeft,
   ChevronRight,
   Clock,
   Coffee,
   Edit3,
-  Eye,
   Moon,
   Plus,
   Sparkles,
   Sun,
   Trash2,
-  Utensils,
   X,
 } from 'lucide-react'
 import { api } from '../api/client'
 import { MealLogModal } from '../components/MealLogModal'
+import { Callout, Fab, LoadingBlock, PageHeader } from '../components/ui'
 import {
   ALL_MEALS,
   MEAL_LABELS,
@@ -42,37 +42,32 @@ const MEAL_META: Record<
     icon: typeof Coffee
     hint: string
     badgeBg: string
-    accentBorder: string
     emptyPrompt: string
   }
 > = {
   breakfast: {
     icon: Coffee,
     hint: '晨间开启元气',
-    badgeBg: 'bg-amber-100 text-amber-800',
-    accentBorder: 'border-amber-200/80',
-    emptyPrompt: '记录今天早餐吃了什么',
+    badgeBg: 'bg-amber-100 text-amber-700',
+    emptyPrompt: '记下早餐吃了什么',
   },
   lunch: {
     icon: Sun,
     hint: '午间能量补给',
-    badgeBg: 'bg-orange-100 text-orange-800',
-    accentBorder: 'border-orange-200/80',
-    emptyPrompt: '记录今天午餐吃了什么',
+    badgeBg: 'bg-orange-100 text-orange-700',
+    emptyPrompt: '记下午餐吃了什么',
   },
   dinner: {
     icon: Moon,
     hint: '温暖晚间时光',
-    badgeBg: 'bg-indigo-100 text-indigo-800',
-    accentBorder: 'border-indigo-200/80',
-    emptyPrompt: '记录今天晚餐吃了什么',
+    badgeBg: 'bg-indigo-100 text-indigo-700',
+    emptyPrompt: '记下晚餐吃了什么',
   },
   snack: {
     icon: Sparkles,
     hint: '下午茶 · 零食 · 夜宵',
-    badgeBg: 'bg-emerald-100 text-emerald-800',
-    accentBorder: 'border-emerald-200/80',
-    emptyPrompt: '记录零食、水果或下午茶',
+    badgeBg: 'bg-emerald-100 text-emerald-700',
+    emptyPrompt: '记下零食、水果或下午茶',
   },
 }
 
@@ -276,63 +271,81 @@ export function MealLogPage({ currentSpace, selectedDate, onChangeDate }: MealLo
   const parsedDate = parseYMD(selectedDate)
   const dateDisplay = `${parsedDate.getMonth() + 1}月${parsedDate.getDate()}日 周${WEEKDAY_SHORT[parsedDate.getDay()]}`
 
-  return (
-    <div className="space-y-4 md:space-y-5">
-      {/* Hero Header Card: Immediately clear that this is the Daily Dining Journal */}
-      <div className="bg-gradient-to-br from-amber-50/90 via-white to-orange-50/50 rounded-2xl border border-amber-200/70 p-4 md:p-5 shadow-2xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-600 text-white">
-                <Utensils className="w-3 h-3" />
-                {isToday ? '今日餐饮' : dateDisplay}
-              </span>
-              {currentSpace && (
-                <span className="text-xs text-stone-500 font-medium">{currentSpace.name}</span>
-              )}
-              <span className="text-xs text-stone-500 tabular-nums">
-                · 已记 {recordedMealCount}/4 餐
-                {totalPhotosToday > 0 ? ` · ${totalPhotosToday} 张照片` : ''}
-              </span>
-            </div>
-            <h1 className="text-xl md:text-2xl font-bold text-stone-900 tracking-tight mt-1.5">
-              {isToday ? greetingByHour() : `${dateDisplay} 的饮食记录`}
-            </h1>
-            <p className="text-xs sm:text-sm text-stone-500 mt-0.5">
-              点下方任意餐次即可快速记下吃过的菜，{uploadEnabled ? '支持随手拍图附带保存' : '轻松回顾每天三餐'}
-            </p>
-          </div>
+  const weekStart = parseYMD(weekDates[0])
+  const weekEnd = parseYMD(weekDates[6])
+  const weekRangeLabel = `${weekStart.getMonth() + 1}月${weekStart.getDate()}日 – ${
+    weekEnd.getMonth() !== weekStart.getMonth() ? `${weekEnd.getMonth() + 1}月` : ''
+  }${weekEnd.getDate()}日`
 
-          {writable && (
-            <button
-              type="button"
-              onClick={() =>
-                setModalState({
-                  open: true,
-                  editing: null,
-                  mealType: defaultMealByHour(),
-                })
-              }
-              className="hidden md:inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-sm transition cursor-pointer shrink-0"
-            >
+  function openNew(meal: MealType) {
+    setModalState({ open: true, editing: null, mealType: meal })
+  }
+
+  return (
+    <div className="space-y-5 md:space-y-6">
+      <PageHeader
+        title={isToday ? greetingByHour() : `${dateDisplay} 的饮食`}
+        subtitle={
+          <span className="tabular-nums">
+            {isToday ? `今天 · ${dateDisplay}` : '补记或回顾这一天'} · 已记录 {recordedMealCount}/4 餐
+            {totalPhotosToday > 0 ? ` · ${totalPhotosToday} 张照片` : ''}
+          </span>
+        }
+        actions={
+          writable && (
+            <button type="button" onClick={() => openNew(defaultMealByHour())} className="btn btn-primary">
               <Plus className="w-4 h-4" />
               记录这一餐
             </button>
-          )}
-        </div>
+          )
+        }
+      />
 
-        {/* Compact 7-Day Week Navigator Strip */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+      {/* Week navigator */}
+      <div className="card p-2 sm:p-2.5">
+        <div className="flex items-center justify-between px-1.5 pb-2 pt-0.5">
+          <span className="text-xs font-medium text-stone-500 tabular-nums">{weekRangeLabel}</span>
+          <div className="flex items-center gap-1.5">
+            {!isToday && (
+              <button
+                type="button"
+                onClick={() => onChangeDate(today)}
+                className="btn btn-sm btn-soft h-7"
+              >
+                回到今天
+              </button>
+            )}
+            <label className="relative btn-icon w-7 h-7" title="选择日期">
+              <CalendarDays className="w-4 h-4" />
+              <input
+                type="date"
+                aria-label="选择日期"
+                value={selectedDate}
+                onChange={(e) => {
+                  if (e.target.value) onChangeDate(e.target.value)
+                }}
+                onClick={(e) => {
+                  try {
+                    e.currentTarget.showPicker?.()
+                  } catch {
+                    /* older browsers fall back to native focus */
+                  }
+                }}
+                className="absolute inset-0 opacity-0 cursor-pointer"
+              />
+            </label>
+          </div>
+        </div>
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => onChangeDate(addDays(selectedDate, -7))}
             title="上一周"
-            className="w-8 h-12 rounded-xl bg-white/90 hover:bg-white border border-stone-200/80 text-stone-500 hover:text-stone-800 flex items-center justify-center shrink-0 cursor-pointer"
+            className="btn-icon w-8 h-14 shrink-0"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
-
-          <div className="flex-1 grid grid-cols-7 gap-1 sm:gap-1.5">
+          <div className="flex-1 grid grid-cols-7 gap-1">
             {weekDates.map((dStr) => {
               const dt = parseYMD(dStr)
               const active = dStr === selectedDate
@@ -343,92 +356,56 @@ export function MealLogPage({ currentSpace, selectedDate, onChangeDate }: MealLo
                   key={dStr}
                   type="button"
                   onClick={() => onChangeDate(dStr)}
-                  className={`h-12 rounded-xl flex flex-col items-center justify-center gap-0.5 transition cursor-pointer border ${
+                  className={`h-14 rounded-xl flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
                     active
-                      ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
-                      : isDayToday
-                      ? 'bg-amber-50 text-amber-900 border-amber-300/90 hover:bg-amber-100/70'
-                      : 'bg-white/90 text-stone-700 border-stone-200/70 hover:bg-white hover:border-stone-300'
+                      ? 'bg-brand-600 text-white shadow-[var(--shadow-brand)]'
+                      : 'hover:bg-stone-100 text-stone-700'
                   }`}
                 >
                   <span
-                    className={`text-[10px] leading-none ${
-                      active ? 'text-amber-100' : 'text-stone-400'
+                    className={`text-[11px] leading-none ${
+                      active ? 'text-white/80' : isDayToday ? 'text-brand-600 font-semibold' : 'text-stone-400'
                     }`}
                   >
-                    周{WEEKDAY_SHORT[dt.getDay()]}
+                    {isDayToday ? '今天' : `周${WEEKDAY_SHORT[dt.getDay()]}`}
                   </span>
-                  <span className="text-xs sm:text-sm font-bold leading-none tabular-nums">
+                  <span
+                    className={`text-base font-bold leading-none tabular-nums ${
+                      !active && isDayToday ? 'text-brand-600' : ''
+                    }`}
+                  >
                     {dt.getDate()}
                   </span>
                   <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      count > 0
-                        ? active
-                          ? 'bg-white'
-                          : 'bg-emerald-500'
-                        : 'bg-transparent'
+                    className={`w-1 h-1 rounded-full ${
+                      count > 0 ? (active ? 'bg-white' : 'bg-emerald-500') : 'bg-transparent'
                     }`}
                   />
                 </button>
               )
             })}
           </div>
-
           <button
             type="button"
             onClick={() => onChangeDate(addDays(selectedDate, 7))}
             title="下一周"
-            className="w-8 h-12 rounded-xl bg-white/90 hover:bg-white border border-stone-200/80 text-stone-500 hover:text-stone-800 flex items-center justify-center shrink-0 cursor-pointer"
+            className="btn-icon w-8 h-14 shrink-0"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
-
-        {/* Date Jump & Back to Today */}
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2">
-            <input
-              type="date"
-              aria-label="选择日期"
-              value={selectedDate}
-              onChange={(e) => {
-                if (e.target.value) onChangeDate(e.target.value)
-              }}
-              className="px-2.5 py-1 rounded-lg border border-stone-200 bg-white text-stone-700 text-xs focus:outline-none focus:border-amber-500"
-            />
-            {!isToday && (
-              <button
-                type="button"
-                onClick={() => onChangeDate(today)}
-                className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 font-medium cursor-pointer"
-              >
-                回到今天
-              </button>
-            )}
-          </div>
-          <span className="text-stone-400 hidden sm:inline">绿点表示当天已有饮食记录</span>
-        </div>
       </div>
 
       {!writable && currentSpace && (
-        <div className="px-4 py-2.5 rounded-xl bg-sky-50 border border-sky-200 text-xs sm:text-sm text-sky-800 flex items-center gap-2">
-          <Eye className="w-4 h-4 shrink-0 text-sky-600" />
-          <span>你在「{currentSpace.name}」为旁观（只读）权限，可浏览餐饮记录，不可新增或修改。</span>
-        </div>
+        <Callout tone="readonly">你在「{currentSpace.name}」为旁观（只读）权限，可浏览但不可修改记录。</Callout>
       )}
 
-      {notice && (
-        <div className="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">
-          {notice}
-        </div>
-      )}
+      {notice && <Callout tone="success">{notice}</Callout>}
 
-      {/* 4-Meal Slot Cards: 2x2 on Desktop, Clean Vertical Timeline on Mobile */}
       {loading ? (
-        <div className="text-center py-14 text-stone-400 text-sm">正在加载餐饮记录...</div>
+        <LoadingBlock label="正在加载餐饮记录..." />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 md:gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
           {ALL_MEALS.map((meal) => {
             const meta = MEAL_META[meal]
             const Icon = meta.icon
@@ -436,207 +413,169 @@ export function MealLogPage({ currentSpace, selectedDate, onChangeDate }: MealLo
             const planned = plannedByMeal[meal]
 
             return (
-              <section
-                key={meal}
-                className="bg-white rounded-2xl border border-stone-200/85 overflow-hidden flex flex-col"
-              >
-                {/* Slot Header */}
-                <div className="px-4 py-3 border-b border-stone-100 flex items-center justify-between gap-2 bg-stone-50/50">
-                  <div className="flex items-center gap-2.5 min-w-0">
+              <section key={meal} className="card overflow-hidden flex flex-col">
+                <div className="px-4 pt-4 pb-3 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${meta.badgeBg}`}
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${meta.badgeBg}`}
                     >
-                      <Icon className="w-4 h-4" />
+                      <Icon className="w-[18px] h-[18px]" />
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <h2 className="font-bold text-stone-900 text-sm sm:text-base">
-                          {MEAL_LABELS[meal]}
-                        </h2>
-                        {slotLogs.length > 0 && (
-                          <span className="text-[11px] font-semibold px-1.5 py-0.2 rounded-full bg-emerald-50 text-emerald-700 tabular-nums">
-                            {slotLogs.length} 条
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-stone-400 truncate">{meta.hint}</p>
+                      <h2 className="font-semibold text-stone-900 text-[15px] leading-tight">
+                        {MEAL_LABELS[meal]}
+                      </h2>
+                      <p className="text-xs text-stone-400 truncate mt-0.5">
+                        {slotLogs.length > 0 ? `已记录 ${slotLogs.length} 条` : meta.hint}
+                      </p>
                     </div>
                   </div>
-
                   {writable && (
                     <button
                       type="button"
-                      onClick={() =>
-                        setModalState({
-                          open: true,
-                          editing: null,
-                          mealType: meal,
-                        })
-                      }
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 transition cursor-pointer shrink-0"
+                      onClick={() => openNew(meal)}
+                      title={`记录${MEAL_LABELS[meal]}`}
+                      className="btn-icon bg-stone-100/80 hover:bg-brand-50 hover:text-brand-700"
                     >
-                      <Plus className="w-3.5 h-3.5" />
-                      {slotLogs.length > 0 ? '再记一笔' : '记一餐'}
+                      <Plus className="w-4 h-4" />
                     </button>
                   )}
                 </div>
 
-                {/* Slot Body */}
-                <div className="p-3.5 sm:p-4 flex-1 flex flex-col gap-3">
+                <div className="px-4 pb-4 flex-1 flex flex-col gap-2.5">
                   {slotLogs.length === 0 ? (
-                    <div className="flex-1 flex flex-col justify-between gap-2.5">
+                    <>
                       {writable ? (
                         <button
                           type="button"
-                          onClick={() =>
-                            setModalState({
-                              open: true,
-                              editing: null,
-                              mealType: meal,
-                            })
-                          }
-                          className="w-full py-6 px-4 rounded-xl border border-dashed border-stone-300/90 hover:border-amber-400 bg-stone-50/50 hover:bg-amber-50/40 flex flex-col items-center justify-center gap-1.5 text-stone-500 hover:text-amber-800 transition cursor-pointer group"
+                          onClick={() => openNew(meal)}
+                          className="w-full h-14 px-4 rounded-xl border border-dashed border-stone-200 hover:border-brand-300 hover:bg-brand-50/40 flex items-center justify-center gap-2 text-sm text-stone-400 hover:text-brand-700 transition cursor-pointer"
                         >
-                          <div className="w-9 h-9 rounded-full bg-white border border-stone-200 group-hover:border-amber-300 flex items-center justify-center shadow-2xs">
-                            <Plus className="w-4 h-4 text-amber-600" />
-                          </div>
-                          <span className="text-xs sm:text-sm font-medium">{meta.emptyPrompt}</span>
-                          {uploadEnabled && (
-                            <span className="inline-flex items-center gap-1 text-[11px] text-stone-400">
-                              <Camera className="w-3 h-3" /> 支持拍图上传
-                            </span>
-                          )}
+                          {uploadEnabled ? <Camera className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                          {meta.emptyPrompt}
                         </button>
                       ) : (
-                        <div className="py-6 text-center text-xs text-stone-400">
+                        <div className="h-14 rounded-xl bg-stone-50 flex items-center justify-center text-sm text-stone-400">
                           暂无{MEAL_LABELS[meal]}记录
                         </div>
                       )}
 
                       {writable && planned.length > 0 && (
-                        <div className="px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/70 flex items-center justify-between gap-2">
-                          <div className="min-w-0 text-xs text-amber-900 truncate">
-                            <span className="text-amber-700 font-medium">菜谱计划：</span>
+                        <div className="pl-3 pr-1.5 py-1.5 rounded-xl bg-brand-50/70 flex items-center justify-between gap-2">
+                          <div className="min-w-0 text-xs text-brand-900 truncate">
+                            <span className="text-brand-600 font-semibold mr-1">计划</span>
                             {planned.map((p) => p.name).join('、')}
                           </div>
                           <button
                             type="button"
                             onClick={() => void handleQuickPlanCheckIn(meal)}
-                            className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+                            className="btn btn-sm btn-primary h-7 shadow-none shrink-0"
                           >
                             按菜谱打卡
                           </button>
                         </div>
                       )}
-                    </div>
+                    </>
                   ) : (
-                    slotLogs.map((entry) => (
-                      <article
-                        key={entry.id}
-                        className="rounded-xl border border-stone-200/80 bg-stone-50/40 p-3.5 space-y-2.5"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0 space-y-1">
-                            <div className="font-semibold text-stone-900 text-sm sm:text-[15px] leading-snug">
-                              {entry.title}
+                    <div className="divide-y divide-stone-100">
+                      {slotLogs.map((entry) => (
+                        <article key={entry.id} className="group py-3 first:pt-0 last:pb-0 space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-semibold text-stone-900 text-[15px] leading-snug">
+                                {entry.title}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-stone-400">
+                                {entry.eaten_at && (
+                                  <span className="inline-flex items-center gap-1 tabular-nums">
+                                    <Clock className="w-3 h-3" />
+                                    {entry.eaten_at}
+                                  </span>
+                                )}
+                                {entry.author_name && <span>by {entry.author_name}</span>}
+                              </div>
                             </div>
-                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-400">
-                              {entry.eaten_at && (
-                                <span className="inline-flex items-center gap-0.5 tabular-nums">
-                                  <Clock className="w-3 h-3" />
-                                  {entry.eaten_at}
-                                </span>
-                              )}
-                              {entry.author_name && (
-                                <span className="px-1.5 py-0.2 rounded bg-stone-200/70 text-stone-600">
-                                  {entry.author_name}
-                                </span>
-                              )}
-                            </div>
+
+                            {writable && (
+                              <div className="flex items-center shrink-0 md:opacity-0 md:group-hover:opacity-100 transition">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setModalState({
+                                      open: true,
+                                      editing: entry,
+                                      mealType: entry.meal_type,
+                                    })
+                                  }
+                                  title="编辑"
+                                  className="btn-icon w-8 h-8"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteLog(entry)}
+                                  title="删除"
+                                  className="btn-icon w-8 h-8 hover:text-red-600 hover:bg-red-50"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            )}
                           </div>
 
-                          {writable && (
-                            <div className="flex items-center gap-0.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setModalState({
-                                    open: true,
-                                    editing: entry,
-                                    mealType: entry.meal_type,
-                                  })
-                                }
-                                title="编辑"
-                                className="p-1.5 rounded-lg text-stone-400 hover:text-amber-700 hover:bg-amber-50 cursor-pointer"
-                              >
-                                <Edit3 className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void handleDeleteLog(entry)}
-                                title="删除"
-                                className="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+                          {entry.dish_ids.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {entry.dish_ids.map((id) => {
+                                const d = dishById.get(id)
+                                if (!d) return null
+                                return (
+                                  <span key={id} className="chip bg-stone-100 text-stone-600">
+                                    {d.name}
+                                  </span>
+                                )
+                              })}
                             </div>
                           )}
-                        </div>
 
-                        {entry.dish_ids.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {entry.dish_ids.map((id) => {
-                              const d = dishById.get(id)
-                              if (!d) return null
-                              return (
-                                <span
-                                  key={id}
-                                  className="text-[11px] px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/60"
+                          {entry.notes && (
+                            <p className="text-sm text-stone-600 leading-relaxed whitespace-pre-wrap">
+                              {entry.notes}
+                            </p>
+                          )}
+
+                          {entry.images.length > 0 && (
+                            <div
+                              className={`grid gap-1.5 ${
+                                entry.images.length === 1
+                                  ? 'grid-cols-1'
+                                  : entry.images.length === 2
+                                  ? 'grid-cols-2'
+                                  : 'grid-cols-3'
+                              }`}
+                            >
+                              {entry.images.map((url) => (
+                                <button
+                                  key={url}
+                                  type="button"
+                                  onClick={() => setLightboxUrl(url)}
+                                  className={`overflow-hidden rounded-xl bg-stone-100 cursor-zoom-in ${
+                                    entry.images.length === 1 ? 'h-48' : 'aspect-square'
+                                  }`}
                                 >
-                                  {d.name}
-                                </span>
-                              )
-                            })}
-                          </div>
-                        )}
-
-                        {entry.notes && (
-                          <p className="text-xs text-stone-600 leading-relaxed whitespace-pre-wrap">
-                            {entry.notes}
-                          </p>
-                        )}
-
-                        {entry.images.length > 0 && (
-                          <div
-                            className={`grid gap-1.5 pt-0.5 ${
-                              entry.images.length === 1
-                                ? 'grid-cols-1'
-                                : entry.images.length === 2
-                                ? 'grid-cols-2'
-                                : 'grid-cols-3'
-                            }`}
-                          >
-                            {entry.images.map((url) => (
-                              <button
-                                key={url}
-                                type="button"
-                                onClick={() => setLightboxUrl(url)}
-                                className={`overflow-hidden rounded-xl border border-stone-200/80 bg-stone-100 cursor-zoom-in ${
-                                  entry.images.length === 1 ? 'h-48' : 'aspect-square'
-                                }`}
-                              >
-                                <img
-                                  src={url}
-                                  alt={entry.title}
-                                  loading="lazy"
-                                  className="w-full h-full object-cover hover:scale-[1.03] transition duration-300"
-                                />
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </article>
-                    ))
+                                  <img
+                                    src={url}
+                                    alt={entry.title}
+                                    loading="lazy"
+                                    className="w-full h-full object-cover hover:scale-[1.03] transition duration-300"
+                                  />
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </article>
+                      ))}
+                    </div>
                   )}
                 </div>
               </section>
@@ -645,26 +584,12 @@ export function MealLogPage({ currentSpace, selectedDate, onChangeDate }: MealLo
         </div>
       )}
 
-      {/* Mobile Sticky Bottom Quick-Record Bar */}
       {writable && (
-        <div className="md:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 px-4 py-2 bg-gradient-to-t from-[#faf8f5] via-[#faf8f5]/95 to-transparent pointer-events-none">
-          <div className="max-w-lg mx-auto pointer-events-auto">
-            <button
-              type="button"
-              onClick={() =>
-                setModalState({
-                  open: true,
-                  editing: null,
-                  mealType: defaultMealByHour(),
-                })
-              }
-              className="w-full h-11 rounded-2xl bg-amber-600 hover:bg-amber-700 active:scale-[0.98] text-white font-semibold text-sm shadow-lg shadow-amber-600/25 flex items-center justify-center gap-1.5 transition cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              {isToday ? `记录今日${MEAL_LABELS[defaultMealByHour()]}` : `补记 ${dateDisplay} 餐饮`}
-            </button>
-          </div>
-        </div>
+        <Fab
+          icon={<Plus className="w-5 h-5" />}
+          label={isToday ? `记录${MEAL_LABELS[defaultMealByHour()]}` : '补记一餐'}
+          onClick={() => openNew(defaultMealByHour())}
+        />
       )}
 
       {/* Create / Edit Modal */}
