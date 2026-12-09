@@ -1,8 +1,10 @@
 services:
   mealcraft:
-    image: ghcr.io/songtianlun/mealcraft:latest
-    # To build locally instead of pulling from GHCR, uncomment the next line:
-    # build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # Or pull the prebuilt multi-arch image pushed by GitHub Actions:
+    # image: zot.skybyte.me/songtianlun/mealcraft:latest
     container_name: mealcraft
     restart: unless-stopped
     ports:

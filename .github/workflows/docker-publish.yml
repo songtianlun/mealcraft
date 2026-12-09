@@ -1,6 +1,7 @@
 name: Build and Push Docker Image
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -9,45 +10,64 @@ on:
       - 'dev/**'
     tags:
       - 'v*'
-  workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
 
 env:
-  REGISTRY: ghcr.io
+  REGISTRY: zot.skybyte.me
   IMAGE_NAME: ${{ github.repository }}
+  USERNAME: ${{ secrets.ZOT_USERNAME }}
+  PASSWORD: ${{ secrets.ZOT_PASSWORD }}
 
 jobs:
   prepare:
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.meta.outputs.version }}
-      tags: ${{ steps.meta.outputs.tags }}
-      keel_tag: ${{ steps.meta.outputs.keel_tag }}
+      VERSION: ${{ steps.get_version.outputs.VERSION }}
+      IMAGE_NAME: ${{ steps.image_meta.outputs.IMAGE_NAME }}
+      TAG_SUFFIXES: ${{ steps.docker_tags.outputs.TAG_SUFFIXES }}
+      KEEL_TAG: ${{ steps.docker_tags.outputs.KEEL_TAG }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Determine version and tags
-        id: meta
+      - name: Normalize Image Name
+        id: image_meta
+        run: |
+          IMAGE_NAME=$(echo "${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')
+          echo "IMAGE_NAME=$IMAGE_NAME" >> "$GITHUB_OUTPUT"
+          echo "Target image: ${{ env.REGISTRY }}/$IMAGE_NAME"
+
+      - name: Get Version
+        id: get_version
         run: |
           VERSION=$(git describe --always --tags --abbrev=7 2>/dev/null || echo "dev")
-          SHORT_SHA=${GITHUB_SHA::7}
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            TAG_VER=${GITHUB_REF#refs/tags/}
-            TAGS="${TAG_VER},latest"
-            KEEL_TAG="${TAG_VER}"
+          echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Building version: $VERSION"
+
+      - name: Determine Docker Tags
+        id: docker_tags
+        run: |
+          TAG_SUFFIXES=""
+          KEEL_TAG=""
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            # For version tags (v*), push both the version and latest
+            TAG_VERSION=${GITHUB_REF#refs/tags/}
+            TAG_SUFFIXES="${TAG_VERSION},latest"
+            KEEL_TAG="${TAG_VERSION}"
+            echo "Building release: $TAG_VERSION"
           else
-            TAGS="devel,latest,sha-${SHORT_SHA}"
+            # For branches (main, release/*, devel/*, dev/*), push as devel
+            TAG_SUFFIXES="devel"
             KEEL_TAG="devel"
+            echo "Building development version"
           fi
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
-          echo "keel_tag=${KEEL_TAG}" >> "$GITHUB_OUTPUT"
+          echo "TAG_SUFFIXES=$TAG_SUFFIXES" >> "$GITHUB_OUTPUT"
+          echo "KEEL_TAG=$KEEL_TAG" >> "$GITHUB_OUTPUT"
+          echo "Docker tags: $TAG_SUFFIXES"
 
   build:
     needs: prepare
@@ -65,21 +85,24 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Log in to GHCR
+      - name: Login to Zot Registry
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          username: ${{ env.USERNAME }}
+          password: ${{ env.PASSWORD }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Lowercase image name
-        id: repo
-        run: echo "name=$(echo "${IMAGE_NAME}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
-
+      # Builds natively on a runner of the target architecture, so no QEMU
+      # emulation is involved. Zot is a strict OCI registry, so image outputs
+      # use OCI media types (`oci-mediatypes=true`), while build cache stays on
+      # GitHub Actions (`type=gha`) to avoid pushing large builder layers over
+      # the network into Zot.
       - name: Build and push by digest
         id: build
         uses: docker/build-push-action@v6
@@ -87,10 +110,10 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           build-args: |
-            VERSION=${{ needs.prepare.outputs.version }}
-          outputs: type=image,name=${{ env.REGISTRY }}/${{ steps.repo.outputs.name }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha,scope=mealcraft-${{ matrix.arch }}
-          cache-to: type=gha,scope=mealcraft-${{ matrix.arch }},mode=max
+            VERSION=${{ needs.prepare.outputs.VERSION }}
+          outputs: type=image,name=${{ env.REGISTRY }}/${{ needs.prepare.outputs.IMAGE_NAME }},push-by-digest=true,name-canonical=true,oci-mediatypes=true,push=true
+          cache-from: type=gha,scope=build-${{ matrix.arch }}
+          cache-to: type=gha,scope=build-${{ matrix.arch }},mode=max
 
       - name: Export digest
         env:
@@ -108,7 +131,9 @@ jobs:
           retention-days: 1
 
   merge:
-    needs: [prepare, build]
+    needs:
+      - prepare
+      - build
     runs-on: ubuntu-latest
     steps:
       - name: Download digests
@@ -121,38 +146,46 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Log in to GHCR
+      - name: Login to Zot Registry
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          username: ${{ env.USERNAME }}
+          password: ${{ env.PASSWORD }}
 
-      - name: Create and push multi-arch manifest
-        id: manifest
+      - name: Create OCI manifest index and push
+        working-directory: /tmp/digests
         env:
-          TAGS: ${{ needs.prepare.outputs.tags }}
+          IMAGE: ${{ env.REGISTRY }}/${{ needs.prepare.outputs.IMAGE_NAME }}
+          TAG_SUFFIXES: ${{ needs.prepare.outputs.TAG_SUFFIXES }}
         run: |
           set -euo pipefail
-          REPO_LOWER=$(echo "${IMAGE_NAME}" | tr '[:upper:]' '[:lower:]')
-          FULL_IMAGE="${REGISTRY}/${REPO_LOWER}"
-          echo "full_image=${FULL_IMAGE}" >> "$GITHUB_OUTPUT"
           tag_args=()
-          IFS=',' read -ra tag_list <<< "${TAGS}"
-          for t in "${tag_list[@]}"; do
-            tag_args+=("-t" "${FULL_IMAGE}:${t}")
+          IFS=',' read -ra tag_list <<< "$TAG_SUFFIXES"
+          for suffix in "${tag_list[@]}"; do
+            tag_args+=("-t" "${IMAGE}:${suffix}")
           done
           digest_args=()
-          for f in /tmp/digests/*; do
-            digest_args+=("${FULL_IMAGE}@sha256:$(basename "$f")")
+          for f in *; do
+            digest_args+=("${IMAGE}@sha256:${f}")
           done
           docker buildx imagetools create "${tag_args[@]}" "${digest_args[@]}"
-          docker buildx imagetools inspect "${FULL_IMAGE}:${tag_list[0]}"
+
+      - name: Inspect image
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ needs.prepare.outputs.IMAGE_NAME }}
+          TAG_SUFFIXES: ${{ needs.prepare.outputs.TAG_SUFFIXES }}
+        run: |
+          set -euo pipefail
+          IFS=',' read -ra tag_list <<< "$TAG_SUFFIXES"
+          for suffix in "${tag_list[@]}"; do
+            docker buildx imagetools inspect "${IMAGE}:${suffix}"
+          done
 
       - name: Notify Keel
         env:
-          FULL_IMAGE: ${{ steps.manifest.outputs.full_image }}
-          KEEL_TAG: ${{ needs.prepare.outputs.keel_tag }}
+          IMAGE: ${{ env.REGISTRY }}/${{ needs.prepare.outputs.IMAGE_NAME }}
+          KEEL_TAG: ${{ needs.prepare.outputs.KEEL_TAG }}
           KEEL_USER: ${{ secrets.KEEL_USER }}
           KEEL_PASSWORD: ${{ secrets.KEEL_PASSWORD }}
         run: |
@@ -160,8 +193,9 @@ jobs:
             echo "::notice::KEEL_USER / KEEL_PASSWORD secrets are not configured; skipping Keel webhook."
             exit 0
           fi
-          jq -n --arg name "$FULL_IMAGE" --arg tag "$KEEL_TAG" '{name: $name, tag: $tag}' | \
+          jq -n --arg name "$IMAGE" --arg tag "$KEEL_TAG" '{name: $name, tag: $tag}' |
             curl --fail-with-body --silent --show-error --retry 3 \
+              --connect-timeout 10 --max-time 60 \
               -u "${KEEL_USER}:${KEEL_PASSWORD}" \
               -H 'Content-Type: application/json' \
               --data @- \
