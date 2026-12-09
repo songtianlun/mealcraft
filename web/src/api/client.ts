@@ -5,6 +5,10 @@ import type {
   IngredientOption,
   IngredientSuggestion,
   InviteCode,
+  MailLog,
+  MailPolicy,
+  MailRecipientCandidate,
+  MailRecipientMode,
   MealLog,
   MealPlan,
   MealType,
@@ -177,6 +181,7 @@ export const api = {
       role?: UserRole
       disabled?: boolean
       password?: string
+      email?: string
     }
   ) =>
     request<{ user: User }>(`/api/admin/users/${id}`, {
@@ -436,4 +441,52 @@ export const api = {
     }),
   deleteMealLog: (id: number) =>
     request<{ ok: boolean }>(`/api/meal-logs/${id}`, { method: 'DELETE' }),
+
+  // Notification email & scheduled mail policies
+  updateMyEmail: (email: string) =>
+    request<{ user: User }>('/api/auth/email', {
+      method: 'PUT',
+      body: JSON.stringify({ email }),
+    }),
+  listMailPolicies: () =>
+    request<{
+      policies: MailPolicy[]
+      candidates: MailRecipientCandidate[]
+      mail_enabled: boolean
+      timezone: string
+      can_edit: boolean
+    }>('/api/mail-policies'),
+  updateMailPolicy: (
+    id: number,
+    payload: {
+      enabled?: boolean
+      weekday?: number
+      send_time?: string
+      recipient_mode?: MailRecipientMode
+      recipient_user_ids?: number[]
+      extra_emails?: string[]
+    }
+  ) =>
+    request<{ policy: MailPolicy }>(`/api/mail-policies/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  runMailPolicy: (id: number, plan_id?: number) =>
+    request<{ logs: MailLog[]; sent: number; failed: number; skipped: number }>(
+      `/api/mail-policies/${id}/run`,
+      { method: 'POST', body: JSON.stringify(plan_id ? { plan_id } : {}) }
+    ),
+  listMailLogs: (params: { kind?: string; status?: string; limit?: number; offset?: number } = {}) =>
+    request<{ logs: MailLog[]; total: number }>(`/api/mail-logs?${toQuery(params)}`),
+  adminListMailLogs: (
+    params: { kind?: string; status?: string; space_id?: number; limit?: number; offset?: number } = {}
+  ) => request<{ logs: MailLog[]; total: number }>(`/api/admin/mail-logs?${toQuery(params)}`),
+}
+
+function toQuery(params: Record<string, string | number | undefined>): string {
+  const q = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== '' && v !== 0) q.set(k, String(v))
+  }
+  return q.toString()
 }

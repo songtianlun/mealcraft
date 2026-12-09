@@ -242,6 +242,49 @@ CREATE TABLE IF NOT EXISTS meal_logs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_meal_logs_space_date ON meal_logs(space_id, log_date);
+
+CREATE TABLE IF NOT EXISTS mail_policies (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	space_id INTEGER NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+	kind TEXT NOT NULL,
+	enabled INTEGER NOT NULL DEFAULT 0,
+	weekday INTEGER NOT NULL DEFAULT 6,
+	send_time TEXT NOT NULL DEFAULT '20:00',
+	recipient_mode TEXT NOT NULL DEFAULT 'all',
+	recipient_user_ids TEXT NOT NULL DEFAULT '[]',
+	extra_emails TEXT NOT NULL DEFAULT '[]',
+	last_run_at DATETIME,
+	last_status TEXT NOT NULL DEFAULT '',
+	last_error TEXT NOT NULL DEFAULT '',
+	updated_by INTEGER,
+	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	UNIQUE(space_id, kind)
+);
+
+CREATE INDEX IF NOT EXISTS idx_mail_policies_enabled ON mail_policies(enabled);
+
+CREATE TABLE IF NOT EXISTS mail_logs (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	space_id INTEGER NOT NULL DEFAULT 0,
+	policy_id INTEGER NOT NULL DEFAULT 0,
+	plan_id INTEGER NOT NULL DEFAULT 0,
+	kind TEXT NOT NULL,
+	trigger TEXT NOT NULL DEFAULT 'manual',
+	status TEXT NOT NULL,
+	subject TEXT NOT NULL DEFAULT '',
+	recipients TEXT NOT NULL DEFAULT '[]',
+	error TEXT NOT NULL DEFAULT '',
+	dedupe_key TEXT NOT NULL DEFAULT '',
+	attempt INTEGER NOT NULL DEFAULT 1,
+	duration_ms INTEGER NOT NULL DEFAULT 0,
+	triggered_by INTEGER NOT NULL DEFAULT 0,
+	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_mail_logs_created ON mail_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_mail_logs_space ON mail_logs(space_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_mail_logs_dedupe ON mail_logs(dedupe_key);
 `
 	if _, err := s.db.Exec(schema); err != nil {
 		return err
@@ -255,6 +298,9 @@ CREATE INDEX IF NOT EXISTS idx_meal_logs_space_date ON meal_logs(space_id, log_d
 		return err
 	}
 	if err := s.ensureColumn("dishes", "image_url", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := s.ensureColumn("users", "email", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
 	if err := s.ensureColumn("meal_plans", "space_id", "INTEGER NOT NULL DEFAULT 0"); err != nil {

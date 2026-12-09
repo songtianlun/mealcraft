@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react'
 import { api } from '../api/client'
+import { MailLogTable } from '../components/MailLogTable'
 import { Callout, PageHeader } from '../components/ui'
 import type {
   InviteCode,
@@ -36,7 +37,12 @@ const ADMIN_SECTIONS = [
   { id: 'admin-s3', label: '对象存储' },
   { id: 'admin-invites', label: '邀请注册' },
   { id: 'admin-users', label: '用户管理' },
+  { id: 'admin-mail-logs', label: '邮件审计' },
 ]
+
+const ALL_MAIL_KINDS = ['weekly_summary', 'plan_notice', 'plan_share', 'invite', 'test'] as const
+const loadAdminMailLogs = (params: { kind?: string; status?: string; limit: number; offset: number }) =>
+  api.adminListMailLogs(params)
 
 export function AdminPage({ currentUser }: AdminPageProps) {
   const [settings, setSettings] = useState<SystemSettings>({
@@ -372,6 +378,19 @@ export function AdminPage({ currentUser }: AdminPageProps) {
       showToast(`已重置 ${u.username} 的密码`)
     } catch (err) {
       setError(err instanceof Error ? err.message : '重置密码失败')
+    }
+  }
+
+  async function handleSetEmail(u: User) {
+    const next = window.prompt(`设置「${u.username}」的通知邮箱（留空则清除）：`, u.email || '')
+    if (next === null) return
+    setError('')
+    try {
+      await api.adminUpdateUser(u.id, { email: next.trim() })
+      showToast(next.trim() ? `已更新 ${u.username} 的通知邮箱` : `已清除 ${u.username} 的通知邮箱`)
+      await loadAll()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '设置邮箱失败')
     }
   }
 
@@ -1136,7 +1155,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                     {isSelf && <span className="text-[11px] text-emerald-700">（当前账号）</span>}
                   </div>
                   <div className="text-xs text-stone-400 mt-0.5">
-                    创建于 {u.created_at.slice(0, 10)}
+                    创建于 {u.created_at.slice(0, 10)} · {u.email ? u.email : '未设置通知邮箱'}
                   </div>
                 </div>
 
@@ -1154,6 +1173,13 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                     className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 cursor-pointer"
                   >
                     <KeyRound className="w-3.5 h-3.5" /> 重置密码
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSetEmail(u)}
+                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 cursor-pointer"
+                  >
+                    <Mail className="w-3.5 h-3.5" /> 邮箱
                   </button>
                   {!isSelf && (
                     <>
@@ -1179,6 +1205,16 @@ export function AdminPage({ currentUser }: AdminPageProps) {
           })}
         </div>
       </section>
+
+      {/* Mail audit log */}
+      <div id="admin-mail-logs" className="scroll-mt-32 lg:scroll-mt-20">
+        <MailLogTable
+          title="邮件发送审计"
+          showSpace
+          kinds={[...ALL_MAIL_KINDS]}
+          load={loadAdminMailLogs}
+        />
+      </div>
     </div>
   )
 }

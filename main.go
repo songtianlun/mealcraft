@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // embed zoneinfo so TZ works even without system tzdata
 
 	"github.com/songtianlun/mealcraft/internal/auth"
 	"github.com/songtianlun/mealcraft/internal/config"
@@ -38,6 +39,10 @@ func main() {
 	}
 
 	srv := handler.NewServer(st, auth.NewManager(jwtSecret), cfg.SecureCookie, Version)
+
+	schedCtx, stopScheduler := context.WithCancel(context.Background())
+	defer stopScheduler()
+	srv.Notifier().Start(schedCtx, 0)
 	httpServer := &http.Server{
 		Addr:              cfg.Addr,
 		Handler:           srv,
@@ -60,6 +65,7 @@ func main() {
 		log.Fatalf("server error: %v", err)
 	case sig := <-sigCh:
 		log.Printf("received signal %s, shutting down...", sig)
+		stopScheduler()
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if err := httpServer.Shutdown(ctx); err != nil {

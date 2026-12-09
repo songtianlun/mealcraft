@@ -8,6 +8,7 @@ export interface User {
   id: number
   username: string
   display_name: string
+  email?: string
   role: UserRole
   disabled: boolean
   last_space_id?: number
@@ -300,3 +301,71 @@ export function formatQty(q: number, unit: string): string {
   const clean = Number.isInteger(q) ? String(q) : String(Number(q.toFixed(2)))
   return `${clean} ${unit}`
 }
+
+// ---------- Scheduled mail policies & audit log ----------
+export type MailPolicyKind = 'weekly_summary' | 'plan_notice'
+export type MailKind = MailPolicyKind | 'plan_share' | 'invite' | 'test'
+export type MailRecipientMode = 'all' | 'selected'
+export type MailStatus = 'success' | 'failed' | 'skipped'
+
+export interface MailPolicy {
+  id: number
+  space_id: number
+  kind: MailPolicyKind
+  enabled: boolean
+  weekday: number // 1=Mon ... 7=Sun
+  send_time: string // HH:MM
+  recipient_mode: MailRecipientMode
+  recipient_user_ids: number[]
+  extra_emails: string[]
+  last_run_at?: string
+  last_status?: MailStatus | ''
+  last_error?: string
+  next_run_at?: string
+  updated_at: string
+}
+
+export interface MailRecipientCandidate {
+  user_id: number
+  username: string
+  display_name: string
+  role: SpaceRole
+  has_email: boolean
+  email_masked?: string
+  disabled: boolean
+}
+
+export interface MailLog {
+  id: number
+  space_id: number
+  space_name?: string
+  policy_id?: number
+  plan_id?: number
+  kind: MailKind
+  trigger: 'schedule' | 'manual'
+  status: MailStatus
+  subject: string
+  recipients: string[]
+  error?: string
+  attempt: number
+  duration_ms: number
+  triggered_by?: number
+  triggered_by_name?: string
+  created_at: string
+}
+
+export const MAIL_KIND_LABELS: Record<MailKind, string> = {
+  weekly_summary: '每周餐饮总结',
+  plan_notice: '菜谱通知',
+  plan_share: '菜谱分享',
+  invite: '注册邀请',
+  test: 'SMTP 测试',
+}
+
+export const MAIL_STATUS_LABELS: Record<MailStatus, string> = {
+  success: '成功',
+  failed: '失败',
+  skipped: '已跳过',
+}
+
+export const WEEKDAY_LABELS = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日']

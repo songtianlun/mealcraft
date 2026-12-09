@@ -5,6 +5,7 @@ import { Callout } from './components/ui'
 import { AdminPage } from './pages/AdminPage'
 import { AuthPage } from './pages/AuthPage'
 import { DishesPage } from './pages/DishesPage'
+import { MailPoliciesPage } from './pages/MailPoliciesPage'
 import { MealLogPage, getTodayString } from './pages/MealLogPage'
 import { PlannerPage } from './pages/PlannerPage'
 import { SpacesPage } from './pages/SpacesPage'
@@ -35,6 +36,7 @@ function parseRouteFromPath(pathname: string): AppRoute {
   if (clean === '/logs' || clean === '/') return { tab: 'logs', planId: null, logDate: null }
   if (clean === '/dishes') return { tab: 'dishes', planId: null }
   if (clean === '/spaces') return { tab: 'spaces', planId: null }
+  if (clean === '/notifications') return { tab: 'notifications', planId: null }
   if (clean === '/admin') return { tab: 'admin', planId: null }
   return { tab: 'logs', planId: null, logDate: null }
 }
@@ -49,6 +51,7 @@ function routeToPath(route: AppRoute): string {
   if (route.tab === 'planner') {
     return route.planId !== null ? `/plans/${route.planId}` : '/plans'
   }
+  if (route.tab === 'notifications') return '/notifications'
   return `/${route.tab}`
 }
 
@@ -270,6 +273,9 @@ export default function App() {
             navigate({ tab: 'planner', planId: null })
           }}
         />
+      )}
+      {activeTab === 'notifications' && (
+        <MailPoliciesPage user={user} currentSpace={currentSpace} onUserUpdated={setUser} />
       )}
       {activeTab === 'admin' && user.role === 'admin' && <AdminPage currentUser={user} />}
     </Layout>

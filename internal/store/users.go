@@ -283,9 +283,9 @@ func (s *Store) GetUserByUsername(username string) (model.User, error) {
 	var disabled int
 	var lastSpace sql.NullInt64
 	err := s.db.QueryRow(
-		`SELECT id, username, display_name, password_hash, role, disabled, last_space_id, created_at, updated_at FROM users WHERE username = ?`,
+		`SELECT id, username, display_name, email, password_hash, role, disabled, last_space_id, created_at, updated_at FROM users WHERE username = ?`,
 		strings.TrimSpace(username),
-	).Scan(&u.ID, &u.Username, &u.DisplayName, &u.PasswordHash, &u.Role, &disabled, &lastSpace, &u.CreatedAt, &u.UpdatedAt)
+	).Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.PasswordHash, &u.Role, &disabled, &lastSpace, &u.CreatedAt, &u.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return u, ErrNotFound
@@ -305,9 +305,9 @@ func (s *Store) GetUserByID(id int64) (model.User, error) {
 	var disabled int
 	var lastSpace sql.NullInt64
 	err := s.db.QueryRow(
-		`SELECT id, username, display_name, password_hash, role, disabled, last_space_id, created_at, updated_at FROM users WHERE id = ?`,
+		`SELECT id, username, display_name, email, password_hash, role, disabled, last_space_id, created_at, updated_at FROM users WHERE id = ?`,
 		id,
-	).Scan(&u.ID, &u.Username, &u.DisplayName, &u.PasswordHash, &u.Role, &disabled, &lastSpace, &u.CreatedAt, &u.UpdatedAt)
+	).Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.PasswordHash, &u.Role, &disabled, &lastSpace, &u.CreatedAt, &u.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return u, ErrNotFound
@@ -323,7 +323,7 @@ func (s *Store) GetUserByID(id int64) (model.User, error) {
 
 // ListUsers returns all users sorted by ID ascending.
 func (s *Store) ListUsers() ([]model.User, error) {
-	rows, err := s.db.Query(`SELECT id, username, display_name, role, disabled, last_space_id, created_at, updated_at FROM users ORDER BY id ASC`)
+	rows, err := s.db.Query(`SELECT id, username, display_name, email, role, disabled, last_space_id, created_at, updated_at FROM users ORDER BY id ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -334,7 +334,7 @@ func (s *Store) ListUsers() ([]model.User, error) {
 		var u model.User
 		var disabled int
 		var lastSpace sql.NullInt64
-		if err := rows.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Role, &disabled, &lastSpace, &u.CreatedAt, &u.UpdatedAt); err != nil {
+		if err := rows.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.Role, &disabled, &lastSpace, &u.CreatedAt, &u.UpdatedAt); err != nil {
 			return nil, err
 		}
 		u.Disabled = disabled != 0
@@ -347,7 +347,7 @@ func (s *Store) ListUsers() ([]model.User, error) {
 }
 
 // UpdateUserAdmin updates role, display name, disabled state, and/or password hash.
-func (s *Store) UpdateUserAdmin(targetID int64, displayName, role *string, disabled *bool, passwordHash *string) (model.User, error) {
+func (s *Store) UpdateUserAdmin(targetID int64, displayName, role *string, disabled *bool, passwordHash *string, email *string) (model.User, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return model.User{}, err
@@ -358,9 +358,9 @@ func (s *Store) UpdateUserAdmin(targetID int64, displayName, role *string, disab
 	var curDisabled int
 	var lastSpace sql.NullInt64
 	err = tx.QueryRow(
-		`SELECT id, username, display_name, password_hash, role, disabled, last_space_id, created_at, updated_at FROM users WHERE id = ?`,
+		`SELECT id, username, display_name, email, password_hash, role, disabled, last_space_id, created_at, updated_at FROM users WHERE id = ?`,
 		targetID,
-	).Scan(&u.ID, &u.Username, &u.DisplayName, &u.PasswordHash, &u.Role, &curDisabled, &lastSpace, &u.CreatedAt, &u.UpdatedAt)
+	).Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.PasswordHash, &u.Role, &curDisabled, &lastSpace, &u.CreatedAt, &u.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return u, ErrNotFound
@@ -397,6 +397,9 @@ func (s *Store) UpdateUserAdmin(targetID int64, displayName, role *string, disab
 			u.DisplayName = u.Username
 		}
 	}
+	if email != nil {
+		u.Email = strings.TrimSpace(*email)
+	}
 	u.Role = nextRole
 	u.Disabled = nextDisabled
 	if passwordHash != nil && *passwordHash != "" {
@@ -409,8 +412,8 @@ func (s *Store) UpdateUserAdmin(targetID int64, displayName, role *string, disab
 		disInt = 1
 	}
 	if _, err := tx.Exec(
-		`UPDATE users SET display_name = ?, role = ?, disabled = ?, password_hash = ?, updated_at = ? WHERE id = ?`,
-		u.DisplayName, u.Role, disInt, u.PasswordHash, u.UpdatedAt, u.ID,
+		`UPDATE users SET display_name = ?, email = ?, role = ?, disabled = ?, password_hash = ?, updated_at = ? WHERE id = ?`,
+		u.DisplayName, u.Email, u.Role, disInt, u.PasswordHash, u.UpdatedAt, u.ID,
 	); err != nil {
 		return u, err
 	}
@@ -418,6 +421,19 @@ func (s *Store) UpdateUserAdmin(targetID int64, displayName, role *string, disab
 		return u, err
 	}
 	return u, nil
+}
+
+// UpdateUserEmail sets the user's own notification email (empty string clears it).
+func (s *Store) UpdateUserEmail(userID int64, email string) error {
+	res, err := s.db.Exec(`UPDATE users SET email = ?, updated_at = ? WHERE id = ?`, strings.TrimSpace(email), time.Now().UTC(), userID)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // UpdatePassword updates a user's own password hash.

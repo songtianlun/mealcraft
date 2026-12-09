@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/songtianlun/mealcraft/internal/auth"
+	"github.com/songtianlun/mealcraft/internal/mailer"
 	"github.com/songtianlun/mealcraft/internal/model"
 	"github.com/songtianlun/mealcraft/internal/store"
 )
@@ -86,6 +87,7 @@ func (s *Server) handleAdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 		Role        *string `json:"role"`
 		Disabled    *bool   `json:"disabled"`
 		Password    *string `json:"password"`
+		Email       *string `json:"email"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "请求格式错误")
@@ -102,7 +104,16 @@ func (s *Server) handleAdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 		passwordHash = &h
 	}
 
-	user, err := s.store.UpdateUserAdmin(targetID, req.DisplayName, req.Role, req.Disabled, passwordHash)
+	if req.Email != nil && strings.TrimSpace(*req.Email) != "" {
+		parsed, err := mailer.ParseEmails([]string{*req.Email}, 1)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		req.Email = &parsed[0]
+	}
+
+	user, err := s.store.UpdateUserAdmin(targetID, req.DisplayName, req.Role, req.Disabled, passwordHash, req.Email)
 	if err != nil {
 		switch {
 		case errors.Is(err, store.ErrNotFound):
