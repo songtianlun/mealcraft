@@ -127,7 +127,10 @@ func (s *Server) handleAdminTestSMTP(w http.ResponseWriter, r *http.Request) {
 
 	siteURL := resolveSiteURL(r, effectiveCfg)
 	msg := mailer.BuildTestEmail(recipients[0], siteURL)
-	if err := s.sendMail(effectiveCfg, msg); err != nil {
+	started := time.Now()
+	err = s.sendMail(effectiveCfg, msg)
+	s.auditMail(0, 0, model.MailKindTest, currentUser(r), msg, started, err)
+	if err != nil {
 		writeError(w, http.StatusBadRequest, "测试邮件发送失败："+err.Error())
 		return
 	}
@@ -229,7 +232,10 @@ func (s *Server) handleAdminSendInviteEmail(w http.ResponseWriter, r *http.Reque
 	siteURL := resolveSiteURL(r, smtpCfg)
 	msg := mailer.BuildInviteEmail(targetEmail, inviterName, inv, siteURL)
 
-	if err := s.sendMail(smtpCfg, msg); err != nil {
+	started := time.Now()
+	sendErr := s.sendMail(smtpCfg, msg)
+	s.auditMail(0, 0, model.MailKindInvite, actor, msg, started, sendErr)
+	if err := sendErr; err != nil {
 		if createdFresh {
 			_ = s.store.DeleteInvite(inv.ID)
 		}
@@ -328,7 +334,10 @@ func (s *Server) handleSharePlanEmail(w http.ResponseWriter, r *http.Request) {
 		IncludeSeasonings: includeSeasonings,
 	})
 
-	if err := s.sendMail(smtpCfg, msg); err != nil {
+	started := time.Now()
+	sendErr := s.sendMail(smtpCfg, msg)
+	s.auditMail(spaceID, plan.ID, model.MailKindPlanShare, actor, msg, started, sendErr)
+	if err := sendErr; err != nil {
 		writeError(w, http.StatusBadRequest, "发送菜谱邮件失败："+err.Error())
 		return
 	}

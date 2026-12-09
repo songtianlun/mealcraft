@@ -12,6 +12,7 @@ import (
 	"github.com/songtianlun/mealcraft/internal/auth"
 	"github.com/songtianlun/mealcraft/internal/mailer"
 	"github.com/songtianlun/mealcraft/internal/model"
+	"github.com/songtianlun/mealcraft/internal/notify"
 	"github.com/songtianlun/mealcraft/internal/s3client"
 	"github.com/songtianlun/mealcraft/internal/static"
 	"github.com/songtianlun/mealcraft/internal/store"
@@ -30,6 +31,7 @@ type Server struct {
 	sendMail     mailer.Sender
 	uploadS3     s3client.Uploader
 	testS3       s3client.Tester
+	notifier     *notify.Service
 	mux          *http.ServeMux
 }
 
@@ -45,6 +47,10 @@ func NewServer(st *store.Store, authMgr *auth.Manager, secureCookie bool, versio
 		testS3:       s3client.TestConnection,
 		mux:          http.NewServeMux(),
 	}
+	// The notifier always dispatches through s.sendMail so SetMailSender overrides apply to scheduled mail too.
+	s.notifier = notify.New(st, func(cfg model.SMTPConfig, msg mailer.Message) error {
+		return s.sendMail(cfg, msg)
+	})
 	s.registerRoutes()
 	return s
 }
@@ -54,6 +60,11 @@ func (s *Server) SetMailSender(fn mailer.Sender) {
 	if fn != nil {
 		s.sendMail = fn
 	}
+}
+
+// Notifier exposes the scheduled mail service (start it with Notifier().Start).
+func (s *Server) Notifier() *notify.Service {
+	return s.notifier
 }
 
 // SetS3Handlers overrides the S3 upload and test functions (primarily for testing).
@@ -117,6 +128,14 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/admin/smtp", s.requireAdmin(s.handleAdminGetSMTP))
 	s.mux.HandleFunc("PUT /api/admin/smtp", s.requireAdmin(s.handleAdminUpdateSMTP))
 	s.mux.HandleFunc("POST /api/admin/smtp/test", s.requireAdmin(s.handleAdminTestSMTP))
+	s.mux.HandleFunc("GET /api/admin/mail-logs", s.requireAdmin(s.handleAdminListMailLogs))
+
+	// Scheduled mail policies & per-space mail audit log (scoped to active space)
+	s.mux.HandleFunc("PUT /api/auth/email", s.requireAuth(s.handleUpdateMyEmail))
+	s.mux.HandleFunc("GET /api/mail-policies", s.requireAuth(s.handleListMailPolicies))
+	s.mux.HandleFunc("PUT /api/mail-policies/{id}", s.requireAuth(s.handleUpdateMailPolicy))
+	s.mux.HandleFunc("POST /api/mail-policies/{id}/run", s.requireAuth(s.handleRunMailPolicy))
+	s.mux.HandleFunc("GET /api/mail-logs", s.requireAuth(s.handleListMailLogs))
 
 	// S3 & image upload endpoints
 	s.mux.HandleFunc("GET /api/uploads/status", s.requireAuth(s.handleUploadStatus))

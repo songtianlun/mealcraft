@@ -63,6 +63,7 @@ type User struct {
 	ID           int64     `json:"id"`
 	Username     string    `json:"username"`
 	DisplayName  string    `json:"display_name"`
+	Email        string    `json:"email"`
 	PasswordHash string    `json:"-"`
 	Role         string    `json:"role"`
 	Disabled     bool      `json:"disabled"`
@@ -106,22 +107,22 @@ type SpaceMember struct {
 
 // SpaceInvitation represents either a direct user invite or a shareable link/code invite to a space.
 type SpaceInvitation struct {
-	ID             int64      `json:"id"`
-	SpaceID        int64      `json:"space_id"`
-	SpaceName      string     `json:"space_name,omitempty"`
-	SpaceKind      string     `json:"space_kind,omitempty"`
-	InvitedBy      int64      `json:"invited_by"`
-	InvitedByName  string     `json:"invited_by_name,omitempty"`
-	InviteeUserID  *int64     `json:"invitee_user_id,omitempty"`
-	InviteeName    string     `json:"invitee_name,omitempty"`
-	InviteeUser    string     `json:"invitee_username,omitempty"`
-	Code           string     `json:"code,omitempty"`
-	Role           string     `json:"role"`   // editor | viewer
-	Status         string     `json:"status"` // pending | accepted | declined | revoked
-	MaxUses        int        `json:"max_uses"`
-	UsedCount      int        `json:"used_count"`
-	ExpiresAt      *time.Time `json:"expires_at,omitempty"`
-	CreatedAt      time.Time  `json:"created_at"`
+	ID            int64      `json:"id"`
+	SpaceID       int64      `json:"space_id"`
+	SpaceName     string     `json:"space_name,omitempty"`
+	SpaceKind     string     `json:"space_kind,omitempty"`
+	InvitedBy     int64      `json:"invited_by"`
+	InvitedByName string     `json:"invited_by_name,omitempty"`
+	InviteeUserID *int64     `json:"invitee_user_id,omitempty"`
+	InviteeName   string     `json:"invitee_name,omitempty"`
+	InviteeUser   string     `json:"invitee_username,omitempty"`
+	Code          string     `json:"code,omitempty"`
+	Role          string     `json:"role"`   // editor | viewer
+	Status        string     `json:"status"` // pending | accepted | declined | revoked
+	MaxUses       int        `json:"max_uses"`
+	UsedCount     int        `json:"used_count"`
+	ExpiresAt     *time.Time `json:"expires_at,omitempty"`
+	CreatedAt     time.Time  `json:"created_at"`
 }
 
 // SystemSettings stores admin-controlled registration policy.
@@ -330,4 +331,81 @@ type MealPlan struct {
 	ConfirmedAt *time.Time    `json:"confirmed_at,omitempty"`
 	CreatedAt   time.Time     `json:"created_at"`
 	UpdatedAt   time.Time     `json:"updated_at"`
+}
+
+// Mail kinds used by scheduled policies and the mail audit log.
+const (
+	MailKindWeeklySummary = "weekly_summary" // 每周餐饮总结
+	MailKindPlanNotice    = "plan_notice"    // 菜谱规划开始提醒
+	MailKindPlanShare     = "plan_share"     // 手动分享菜谱
+	MailKindInvite        = "invite"         // 注册邀请
+	MailKindTest          = "test"           // SMTP 测试
+)
+
+// Mail policy recipient modes.
+const (
+	MailRecipientsAll      = "all"      // 空间内所有已填写邮箱的成员
+	MailRecipientsSelected = "selected" // 指定成员 + 额外邮箱
+)
+
+// Mail delivery triggers and statuses.
+const (
+	MailTriggerSchedule = "schedule"
+	MailTriggerManual   = "manual"
+
+	MailStatusSuccess = "success"
+	MailStatusFailed  = "failed"
+	MailStatusSkipped = "skipped"
+)
+
+// MailPolicy is a per-space scheduled email strategy that can be toggled on/off.
+type MailPolicy struct {
+	ID               int64      `json:"id"`
+	SpaceID          int64      `json:"space_id"`
+	Kind             string     `json:"kind"` // weekly_summary | plan_notice
+	Enabled          bool       `json:"enabled"`
+	Weekday          int        `json:"weekday"`   // 1=Mon ... 7=Sun (weekly_summary only)
+	SendTime         string     `json:"send_time"` // HH:MM (server local time)
+	RecipientMode    string     `json:"recipient_mode"`
+	RecipientUserIDs []int64    `json:"recipient_user_ids"`
+	ExtraEmails      []string   `json:"extra_emails"`
+	LastRunAt        *time.Time `json:"last_run_at,omitempty"`
+	LastStatus       string     `json:"last_status,omitempty"`
+	LastError        string     `json:"last_error,omitempty"`
+	UpdatedBy        int64      `json:"updated_by,omitempty"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+}
+
+// MailLog is one audited outbound email attempt (scheduled or manual).
+type MailLog struct {
+	ID              int64     `json:"id"`
+	SpaceID         int64     `json:"space_id"`
+	SpaceName       string    `json:"space_name,omitempty"`
+	PolicyID        int64     `json:"policy_id,omitempty"`
+	PlanID          int64     `json:"plan_id,omitempty"`
+	Kind            string    `json:"kind"`
+	Trigger         string    `json:"trigger"` // schedule | manual
+	Status          string    `json:"status"`  // success | failed | skipped
+	Subject         string    `json:"subject"`
+	Recipients      []string  `json:"recipients"`
+	Error           string    `json:"error,omitempty"`
+	DedupeKey       string    `json:"dedupe_key,omitempty"`
+	Attempt         int       `json:"attempt"`
+	DurationMs      int64     `json:"duration_ms"`
+	TriggeredBy     int64     `json:"triggered_by,omitempty"`
+	TriggeredByName string    `json:"triggered_by_name,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
+}
+
+// MailRecipientCandidate is a space member with their notification email state.
+type MailRecipientCandidate struct {
+	UserID      int64  `json:"user_id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+	Role        string `json:"role"`
+	HasEmail    bool   `json:"has_email"`
+	EmailMasked string `json:"email_masked,omitempty"`
+	Disabled    bool   `json:"disabled"`
+	Email       string `json:"-"`
 }

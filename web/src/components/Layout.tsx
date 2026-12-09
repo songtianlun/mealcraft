@@ -8,6 +8,7 @@ import {
   Home,
   KeyRound,
   LogOut,
+  MailCheck,
   Settings2,
   ShieldCheck,
   User as UserIcon,
@@ -23,7 +24,7 @@ import {
   type User,
 } from '../types'
 
-export type NavTab = 'logs' | 'planner' | 'dishes' | 'spaces' | 'admin'
+export type NavTab = 'logs' | 'planner' | 'dishes' | 'spaces' | 'notifications' | 'admin'
 
 interface LayoutProps {
   user: User
@@ -90,6 +91,7 @@ export function Layout({
     { tab: 'planner', label: '菜谱规划', short: '规划', icon: CalendarDays },
     { tab: 'dishes', label: '菜品库', short: '菜品', icon: ChefHat },
     { tab: 'spaces', label: '家庭空间', short: '家庭', icon: Home, badge: pendingInviteCount },
+    { tab: 'notifications', label: '定时邮件', short: '邮件', icon: MailCheck },
   ]
   if (user.role === 'admin') {
     navItems.push({ tab: 'admin', label: '系统管理', short: '管理', icon: ShieldCheck })
@@ -160,6 +162,18 @@ export function Layout({
           </div>
         </div>
         <div className="h-px bg-stone-100 my-1" />
+        <button
+          type="button"
+          onClick={() => {
+            setShowAccountMenu(false)
+            onSelectTab('notifications')
+          }}
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-stone-700 hover:bg-stone-100 cursor-pointer"
+        >
+          <MailCheck className="w-4 h-4 text-stone-400" />
+          <span className="flex-1 text-left">通知邮箱</span>
+          <span className="text-xs text-stone-400 truncate max-w-28">{user.email || '未设置'}</span>
+        </button>
         <button
           type="button"
           onClick={openPasswordModal}

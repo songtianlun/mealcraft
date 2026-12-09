@@ -139,6 +139,10 @@ type PlanEmailOptions struct {
 	Note              string
 	IncludeGroceries  bool
 	IncludeSeasonings bool
+	// Optional overrides used by scheduled notifications.
+	Subject     string
+	HeaderLabel string
+	FooterText  string
 }
 
 // BuildPlanShareEmail builds a responsive HTML + plain-text email containing a meal plan and shopping list.
@@ -334,17 +338,27 @@ func BuildPlanShareEmail(plan model.MealPlan, opts PlanEmailOptions) Message {
 	}
 
 	senderMeta := ""
-	if strings.TrimSpace(opts.SenderName) != "" {
+	if strings.TrimSpace(opts.FooterText) != "" {
+		senderMeta = html.EscapeString(strings.TrimSpace(opts.FooterText))
+	} else if strings.TrimSpace(opts.SenderName) != "" {
 		senderMeta = fmt.Sprintf(`由 %s 通过 MealCraft 分享`, html.EscapeString(opts.SenderName))
 	} else {
 		senderMeta = "由 MealCraft 生成并分享"
+	}
+
+	headerLabel := strings.TrimSpace(opts.HeaderLabel)
+	if headerLabel == "" {
+		headerLabel = "MEALCRAFT · 日常菜谱分享"
+	}
+	if strings.TrimSpace(opts.Subject) != "" {
+		subject = strings.TrimSpace(opts.Subject)
 	}
 
 	body := fmt.Sprintf(`<!doctype html>
 <html><body style="margin:0;padding:20px;background:#faf8f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;color:#292524;">
   <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e7e5e4;border-radius:18px;overflow:hidden;">
     <div style="background:#d97706;padding:20px 24px;color:#ffffff;">
-      <div style="font-size:12px;opacity:0.9;letter-spacing:0.4px;">MEALCRAFT · 日常菜谱分享</div>
+      <div style="font-size:12px;opacity:0.9;letter-spacing:0.4px;">%s</div>
       <div style="font-size:21px;font-weight:700;margin-top:4px;">%s</div>
       <div style="font-size:12px;opacity:0.92;margin-top:4px;">%s</div>
     </div>
@@ -362,6 +376,7 @@ func BuildPlanShareEmail(plan model.MealPlan, opts PlanEmailOptions) Message {
     </div>
   </div>
 </body></html>`,
+		html.EscapeString(headerLabel),
 		html.EscapeString(title),
 		html.EscapeString(strings.Join(metaParts, " · ")),
 		noteBlock,
