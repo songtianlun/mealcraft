@@ -651,7 +651,7 @@ export function AdminPage({ currentUser }: AdminPageProps) {
                 placeholder="输入测试收件邮箱..."
                 value={testEmailTo}
                 onChange={(e) => setTestEmailTo(e.target.value)}
-                className="flex-1 px-3 py-2 text-sm rounded-lg border border-stone-300 bg-stone-50/70 focus:bg-white focus:outline-none focus:border-brand-500"
+                className="flex-1 min-w-0 px-3 py-2 text-sm rounded-lg border border-stone-300 bg-stone-50/70 focus:bg-white focus:outline-none focus:border-brand-500"
               />
               <button
                 type="button"

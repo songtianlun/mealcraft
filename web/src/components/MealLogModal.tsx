@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { Camera, Check, Clock, Plus, Sparkles, Utensils, X } from 'lucide-react'
-import { ALL_MEALS, MEAL_LABELS, type Dish, type MealLog, type MealType } from '../types'
+import { ALL_MEALS, MEAL_LABELS, type Dish, type MealLog, type MealLogInput, type MealType } from '../types'
 import { compressAndUploadImage } from '../utils/imageUpload'
 
 interface MealLogModalProps {
@@ -12,7 +12,7 @@ interface MealLogModalProps {
   uploadEnabled: boolean
   onClose: () => void
   onSave: (
-    payload: Omit<MealLog, 'id' | 'space_id' | 'user_id' | 'author_name' | 'created_at' | 'updated_at'>
+    payload: MealLogInput
   ) => Promise<void>
 }
 

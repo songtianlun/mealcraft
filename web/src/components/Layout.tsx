@@ -87,7 +87,7 @@ export function Layout({
   const initial = displayName.trim().slice(0, 1).toUpperCase() || 'U'
 
   const navItems: NavItem[] = [
-    { tab: 'logs', label: '今日饮食', short: '饮食', icon: Utensils },
+    { tab: 'logs', label: '饮食记录', short: '饮食', icon: Utensils },
     { tab: 'planner', label: '菜谱规划', short: '规划', icon: CalendarDays },
     { tab: 'dishes', label: '菜品库', short: '菜品', icon: ChefHat },
     { tab: 'spaces', label: '家庭空间', short: '家庭', icon: Home, badge: pendingInviteCount },
@@ -349,7 +349,7 @@ export function Layout({
       </header>
 
       {/* ---------- Main ---------- */}
-      <main className="lg:pl-64">
+      <main className="lg:pl-64 overflow-x-clip">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 pt-5 pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pt-9 lg:pb-12">
           {children}
         </div>

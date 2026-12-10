@@ -306,6 +306,10 @@ CREATE INDEX IF NOT EXISTS idx_mail_logs_dedupe ON mail_logs(dedupe_key);
 	if err := s.ensureColumn("meal_plans", "space_id", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return err
 	}
+	// Who last edited a meal log; 0 for rows written before this column existed.
+	if err := s.ensureColumn("meal_logs", "updated_by", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
 	if _, err := s.db.Exec(`CREATE INDEX IF NOT EXISTS idx_dishes_space_id ON dishes(space_id)`); err != nil {
 		return err
 	}
