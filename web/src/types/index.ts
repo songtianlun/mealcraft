@@ -153,15 +153,36 @@ export interface MealLog {
   notes: string
   images: string[]
   eaten_at?: string // HH:MM
+  /** How eaten_at was set; '' for legacy rows. Manual times are never auto-overwritten. */
+  eaten_at_source?: EatenAtSource
+  /** Members who ate this meal: one = personal, several/all = shared family meal. Empty for legacy rows. */
+  diner_ids: number[]
+  diners: MealLogDiner[]
   created_at: string
   updated_at: string
 }
 
-/** Fields the client sends when creating or editing a meal log. */
+export type EatenAtSource = '' | 'auto' | 'photo' | 'manual'
+
+export interface MealLogDiner {
+  user_id: number
+  name: string
+}
+
+/** Fields the client sends when creating or editing a meal log. Omit diner_ids to keep / default them. */
 export type MealLogInput = Omit<
   MealLog,
-  'id' | 'space_id' | 'user_id' | 'author_name' | 'updated_by' | 'updater_name' | 'created_at' | 'updated_at'
->
+  | 'id'
+  | 'space_id'
+  | 'user_id'
+  | 'author_name'
+  | 'updated_by'
+  | 'updater_name'
+  | 'created_at'
+  | 'updated_at'
+  | 'diners'
+  | 'diner_ids'
+> & { diner_ids?: number[] }
 
 export interface IngredientSuggestion {
   name: string

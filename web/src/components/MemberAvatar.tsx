@@ -1,4 +1,6 @@
+import { User, Users } from 'lucide-react'
 import type { MealLog } from '../types'
+import { isFamilyMeal, type DinerMember } from '../utils/diners'
 import { formatFullStamp, formatStamp } from '../utils/date'
 
 // Warm, distinguishable tones so each family member keeps a recognisable colour.
@@ -135,6 +137,82 @@ export function LogAttribution({
           </>
         )}
       </span>
+    </span>
+  )
+}
+
+/**
+ * "Who ate" tag: 全家 for a shared family meal, otherwise the diners' names. Hidden in
+ * single-member spaces (every meal is personal there) and for legacy logs without diners.
+ * `compact` shows a short label for dense lists.
+ */
+export function DinerTag({
+  log,
+  members,
+  variant = 'inline',
+}: {
+  log: MealLog
+  members: DinerMember[]
+  variant?: 'inline' | 'compact' | 'detailed'
+}) {
+  const diners = log.diners || []
+  if (members.length < 2 || diners.length === 0) return null
+  const family = isFamilyMeal(log.diner_ids, members)
+  const names = diners.map((d) => d.name)
+  const full = family ? `全家一起吃（${names.join('、')}）` : `${names.join('、')} 吃的`
+
+  if (variant === 'compact') {
+    const label = family ? '全家' : names.length > 2 ? `${names[0]}等${names.length}人` : names.join('、')
+    return (
+      <span title={full} className="inline-flex items-center gap-0.5 min-w-0 text-stone-500">
+        {family || names.length > 1 ? <Users className="w-3 h-3 shrink-0" /> : <User className="w-3 h-3 shrink-0" />}
+        <span className="truncate">{label}</span>
+      </span>
+    )
+  }
+
+  if (variant === 'detailed') {
+    return (
+      <div className="flex items-center gap-2.5 text-sm">
+        <span className="flex -space-x-1.5 shrink-0">
+          {diners.slice(0, 5).map((d) => (
+            <MemberAvatar key={d.user_id} name={d.name} seed={d.user_id} size="md" className="ring-2 ring-white" />
+          ))}
+        </span>
+        <div className="min-w-0 text-stone-800">
+          {family ? (
+            <>
+              <span className="font-semibold">全家</span>一起吃
+              <div className="text-xs text-stone-400 truncate">{names.join('、')}</div>
+            </>
+          ) : (
+            <>
+              <span className="font-semibold">{names.join('、')}</span>
+              {names.length > 1 ? ' 一起吃' : ' 个人用餐'}
+            </>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <span
+      title={full}
+      className={`inline-flex items-center gap-1 h-5 pl-0.5 pr-1.5 rounded-full text-[11px] font-medium min-w-0 ${
+        family ? 'bg-brand-50 text-brand-700' : 'bg-stone-100 text-stone-600'
+      }`}
+    >
+      {family ? (
+        <Users className="w-3.5 h-3.5 ml-0.5 shrink-0" />
+      ) : (
+        <span className="flex -space-x-1 shrink-0">
+          {diners.slice(0, 3).map((d) => (
+            <MemberAvatar key={d.user_id} name={d.name} seed={d.user_id} size="xs" className="ring-1 ring-white" />
+          ))}
+        </span>
+      )}
+      <span className="truncate">{family ? '全家' : names.join('、')}</span>
     </span>
   )
 }

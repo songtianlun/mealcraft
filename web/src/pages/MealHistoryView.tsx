@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, Image as ImageIcon, Plus, Search, UtensilsCrossed, X } from 'lucide-react'
+import { ChevronDown, Image as ImageIcon, Plus, Search, Users, UtensilsCrossed, X } from 'lucide-react'
 import { api } from '../api/client'
 import { MealLogDetailSheet } from '../components/MealLogDetailSheet'
 import { MealLogModal } from '../components/MealLogModal'
-import { LogAttribution, MemberAvatar } from '../components/MemberAvatar'
+import { DinerTag, LogAttribution, MemberAvatar } from '../components/MemberAvatar'
 import { PhotoLightbox } from '../components/PhotoLightbox'
 import { Callout, EmptyState, Fab, LoadingBlock } from '../components/ui'
 import {
@@ -25,6 +25,7 @@ import {
   startOfMonth,
   weekdayLabel,
 } from '../utils/date'
+import { isFamilyMeal, logIncludesDiner, type DinerMember } from '../utils/diners'
 import { MEAL_META, defaultMealByHour } from '../utils/mealMeta'
 
 const MEAL_ORDER: Record<MealType, number> = { breakfast: 0, lunch: 1, dinner: 2, snack: 3 }
@@ -52,12 +53,16 @@ export function MealHistoryView({
   currentSpace,
   dishes,
   uploadEnabled,
+  members: spaceMembers,
+  meId,
   switcher,
   onOpenDay,
 }: {
   currentSpace: Space | null
   dishes: Dish[]
   uploadEnabled: boolean
+  members: DinerMember[]
+  meId: number
   switcher: ReactNode
   onOpenDay: (date: string) => void
 }) {
@@ -73,7 +78,7 @@ export function MealHistoryView({
 
   const [query, setQuery] = useState('')
   const [mealFilter, setMealFilter] = useState<MealType | 'all'>('all')
-  const [memberFilter, setMemberFilter] = useState<number | 'all'>('all')
+  const [memberFilter, setMemberFilter] = useState<number | 'all' | 'family'>('all')
   const [photosOnly, setPhotosOnly] = useState(false)
 
   const [detail, setDetail] = useState<MealLog | null>(null)
@@ -130,22 +135,25 @@ export function MealHistoryView({
     return () => io.disconnect()
   }, [hasMore, nextMonth, loadMonth, error, logs.length])
 
+  // "Who ate" filter options: the space's members, or (if unavailable) whoever appears in the logs.
   const members = useMemo(() => {
+    if (spaceMembers.length > 0) return spaceMembers
     const map = new Map<number, string>()
     for (const l of logs) {
       if (!map.has(l.user_id)) map.set(l.user_id, l.author_name || '家人')
     }
     return Array.from(map, ([id, name]) => ({ id, name }))
-  }, [logs])
+  }, [logs, spaceMembers])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     return logs.filter((l) => {
       if (mealFilter !== 'all' && l.meal_type !== mealFilter) return false
-      if (memberFilter !== 'all' && l.user_id !== memberFilter && l.updated_by !== memberFilter) return false
+      if (memberFilter === 'family' && !isFamilyMeal(l.diner_ids || [], spaceMembers)) return false
+      if (typeof memberFilter === 'number' && !logIncludesDiner(l, memberFilter)) return false
       if (photosOnly && l.images.length === 0) return false
       if (q) {
-        const hay = [l.title, l.notes, l.author_name, l.updater_name, ...l.dish_ids.map((id) => dishById.get(id)?.name)]
+        const hay = [l.title, l.notes, l.author_name, l.updater_name, ...(l.diners || []).map((d) => d.name), ...l.dish_ids.map((id) => dishById.get(id)?.name)]
           .filter(Boolean)
           .join(' ')
           .toLowerCase()
@@ -153,7 +161,7 @@ export function MealHistoryView({
       }
       return true
     })
-  }, [logs, query, mealFilter, memberFilter, photosOnly, dishById])
+  }, [logs, query, mealFilter, memberFilter, photosOnly, dishById, spaceMembers])
 
   const months: MonthGroup[] = useMemo(() => {
     const byDate = new Map<string, MealLog[]>()
@@ -308,17 +316,30 @@ export function MealHistoryView({
             <ImageIcon className="w-3.5 h-3.5" />
             有照片
           </FilterChip>
-          {members.length > 1 &&
-            members.map((m) => (
-              <FilterChip
-                key={m.id}
-                active={memberFilter === m.id}
-                onClick={() => setMemberFilter(memberFilter === m.id ? 'all' : m.id)}
-              >
-                <MemberAvatar name={m.name} seed={m.id} size="xs" />
-                {m.name}
-              </FilterChip>
-            ))}
+          {members.length > 1 && (
+            <>
+              <span className="w-px h-5 bg-stone-200 shrink-0 mx-0.5" />
+              {spaceMembers.length > 1 && (
+                <FilterChip
+                  active={memberFilter === 'family'}
+                  onClick={() => setMemberFilter(memberFilter === 'family' ? 'all' : 'family')}
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  全家餐
+                </FilterChip>
+              )}
+              {members.map((m) => (
+                <FilterChip
+                  key={m.id}
+                  active={memberFilter === m.id}
+                  onClick={() => setMemberFilter(memberFilter === m.id ? 'all' : m.id)}
+                >
+                  <MemberAvatar name={m.name} seed={m.id} size="xs" />
+                  {m.id === meId ? '我吃的' : `${m.name}吃的`}
+                </FilterChip>
+              ))}
+            </>
+          )}
         </div>
       </div>
 
@@ -412,6 +433,7 @@ export function MealHistoryView({
                                   log={l}
                                   wide={visibleMeals.length === 1}
                                   dishById={dishById}
+                                  members={spaceMembers}
                                   onOpen={() => setDetail(l)}
                                 />
                               ))}
@@ -444,6 +466,7 @@ export function MealHistoryView({
                       day={day}
                       today={today}
                       dishById={dishById}
+                      members={spaceMembers}
                       onOpenDay={() => onOpenDay(day.date)}
                       onOpen={(l) => setDetail(l)}
                     />
@@ -484,6 +507,7 @@ export function MealHistoryView({
         <MealLogDetailSheet
           log={detail}
           dishById={dishById}
+          members={spaceMembers}
           writable={writable}
           onClose={() => setDetail(null)}
           onEdit={() => {
@@ -503,6 +527,9 @@ export function MealHistoryView({
           defaultMealType={editing.meal}
           dishes={dishes}
           uploadEnabled={uploadEnabled}
+          members={spaceMembers}
+          meId={meId}
+          spaceId={currentSpace?.id ?? 0}
           onClose={() => setEditing(null)}
           onSave={handleSave}
         />
@@ -556,11 +583,13 @@ function MatrixEntry({
   log,
   wide,
   dishById,
+  members,
   onOpen,
 }: {
   log: MealLog
   wide: boolean
   dishById: Map<number, Dish>
+  members: DinerMember[]
   onOpen: () => void
 }) {
   const thumb = log.images[0]
@@ -591,6 +620,7 @@ function MatrixEntry({
         <span className="mt-1 flex items-center gap-1.5 text-[11px] text-stone-400 tabular-nums">
           <LogAttribution log={log} variant="compact" />
           {log.eaten_at && <span>{log.eaten_at}</span>}
+          <DinerTag log={log} members={members} variant="compact" />
           {!thumb && log.notes && !wide && <span className="truncate">· {log.notes}</span>}
         </span>
       </span>
@@ -602,12 +632,14 @@ function MobileDay({
   day,
   today,
   dishById,
+  members,
   onOpenDay,
   onOpen,
 }: {
   day: DayGroup
   today: string
   dishById: Map<number, Dish>
+  members: DinerMember[]
   onOpenDay: () => void
   onOpen: (l: MealLog) => void
 }) {
@@ -650,14 +682,24 @@ function MobileDay({
       </button>
       <div className="px-1.5 pb-1.5">
         {day.logs.map((l) => (
-          <MobileEntry key={l.id} log={l} dishById={dishById} onOpen={() => onOpen(l)} />
+          <MobileEntry key={l.id} log={l} dishById={dishById} members={members} onOpen={() => onOpen(l)} />
         ))}
       </div>
     </div>
   )
 }
 
-function MobileEntry({ log, dishById, onOpen }: { log: MealLog; dishById: Map<number, Dish>; onOpen: () => void }) {
+function MobileEntry({
+  log,
+  dishById,
+  members,
+  onOpen,
+}: {
+  log: MealLog
+  dishById: Map<number, Dish>
+  members: DinerMember[]
+  onOpen: () => void
+}) {
   const meta = MEAL_META[log.meal_type]
   const Icon = meta.icon
   const thumb = log.images[0]
@@ -678,6 +720,9 @@ function MobileEntry({ log, dishById, onOpen }: { log: MealLog; dishById: Map<nu
         <span className="flex items-center gap-1.5 mt-0.5 text-[11px] text-stone-400 min-w-0">
           <span className={`${meta.text} shrink-0`}>{MEAL_LABELS[log.meal_type]}</span>
           {log.eaten_at && <span className="tabular-nums shrink-0">{log.eaten_at}</span>}
+          <span className="shrink-0 max-w-[6rem] flex">
+            <DinerTag log={log} members={members} variant="compact" />
+          </span>
           {sub && <span className="truncate">· {sub}</span>}
         </span>
       </span>

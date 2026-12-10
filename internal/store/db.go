@@ -237,6 +237,8 @@ CREATE TABLE IF NOT EXISTS meal_logs (
 	notes TEXT NOT NULL DEFAULT '',
 	images TEXT NOT NULL DEFAULT '[]',
 	eaten_at TEXT NOT NULL DEFAULT '',
+	eaten_at_source TEXT NOT NULL DEFAULT '',
+	diner_ids TEXT NOT NULL DEFAULT '[]',
 	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -308,6 +310,12 @@ CREATE INDEX IF NOT EXISTS idx_mail_logs_dedupe ON mail_logs(dedupe_key);
 	}
 	// Who last edited a meal log; 0 for rows written before this column existed.
 	if err := s.ensureColumn("meal_logs", "updated_by", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	if err := s.ensureColumn("meal_logs", "eaten_at_source", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
+	if err := s.ensureColumn("meal_logs", "diner_ids", "TEXT NOT NULL DEFAULT '[]'"); err != nil {
 		return err
 	}
 	if _, err := s.db.Exec(`CREATE INDEX IF NOT EXISTS idx_dishes_space_id ON dishes(space_id)`); err != nil {

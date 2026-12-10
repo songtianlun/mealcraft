@@ -237,6 +237,7 @@ export default function App() {
       {activeTab === 'logs' && (
         <MealLogPage
           currentSpace={currentSpace}
+          currentUser={user}
           view={route.logView || 'day'}
           selectedDate={selectedLogDate}
           onChangeDate={(date, options) => navigate({ tab: 'logs', planId: null, logDate: date }, options)}

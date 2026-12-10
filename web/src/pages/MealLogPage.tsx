@@ -3,7 +3,7 @@ import { Camera, CalendarDays, Clock, Edit3, List, Plus, Trash2 } from 'lucide-r
 import { api } from '../api/client'
 import { DateNavigator, slideClass } from '../components/DateNavigator'
 import { MealLogModal } from '../components/MealLogModal'
-import { LogAttribution } from '../components/MemberAvatar'
+import { DinerTag, LogAttribution } from '../components/MemberAvatar'
 import { PhotoLightbox } from '../components/PhotoLightbox'
 import { Callout, Fab, LoadingBlock } from '../components/ui'
 import { useSlideDirection } from '../hooks/useSlideDirection'
@@ -18,7 +18,9 @@ import {
   type MealPlan,
   type MealType,
   type Space,
+  type User,
 } from '../types'
+import { loadDinerPreference, toDinerMembers, type DinerMember } from '../utils/diners'
 import { addDays, formatMonthDayWeek, getTodayString, getWeekDates, relativeDayLabel } from '../utils/date'
 import { MEAL_META, defaultMealByHour } from '../utils/mealMeta'
 import { MealHistoryView } from './MealHistoryView'
@@ -29,6 +31,7 @@ export type MealLogView = 'day' | 'all'
 
 interface MealLogPageProps {
   currentSpace: Space | null
+  currentUser: User
   view: MealLogView
   selectedDate: string
   onChangeDate: (date: string, options?: { replace?: boolean }) => void
@@ -76,22 +79,33 @@ function LogViewSwitch({ view, onChange }: { view: MealLogView; onChange: (v: Me
   )
 }
 
-export function MealLogPage({ currentSpace, view, selectedDate, onChangeDate, onChangeView }: MealLogPageProps) {
+export function MealLogPage({
+  currentSpace,
+  currentUser,
+  view,
+  selectedDate,
+  onChangeDate,
+  onChangeView,
+}: MealLogPageProps) {
   const [dishes, setDishes] = useState<Dish[]>([])
   const [plans, setPlans] = useState<MealPlan[]>([])
   const [uploadEnabled, setUploadEnabled] = useState(false)
+  const [members, setMembers] = useState<DinerMember[]>([])
 
   useEffect(() => {
     let alive = true
+    setMembers([])
     Promise.all([
       api.listDishes().catch(() => ({ dishes: [] as Dish[] })),
       api.listPlans().catch(() => ({ plans: [] as MealPlan[] })),
       api.uploadStatus().catch(() => ({ enabled: false })),
-    ]).then(([dRes, pRes, upRes]) => {
+      currentSpace ? api.getSpace(currentSpace.id).catch(() => ({ members: [] })) : Promise.resolve({ members: [] }),
+    ]).then(([dRes, pRes, upRes, spRes]) => {
       if (!alive) return
       setDishes(dRes.dishes || [])
       setPlans(pRes.plans || [])
       setUploadEnabled(Boolean(upRes.enabled))
+      setMembers(toDinerMembers(spRes.members || []))
     })
     return () => {
       alive = false
@@ -107,6 +121,8 @@ export function MealLogPage({ currentSpace, view, selectedDate, onChangeDate, on
         currentSpace={currentSpace}
         dishes={dishes}
         uploadEnabled={uploadEnabled}
+        members={members}
+        meId={currentUser.id}
         switcher={switcher}
         onOpenDay={(date) => onChangeDate(date)}
       />
@@ -121,6 +137,8 @@ export function MealLogPage({ currentSpace, view, selectedDate, onChangeDate, on
       dishes={dishes}
       plans={plans}
       uploadEnabled={uploadEnabled}
+      members={members}
+      meId={currentUser.id}
       switcher={switcher}
     />
   )
@@ -133,6 +151,8 @@ function MealDayView({
   dishes,
   plans,
   uploadEnabled,
+  members,
+  meId,
   switcher,
 }: {
   currentSpace: Space | null
@@ -141,6 +161,8 @@ function MealDayView({
   dishes: Dish[]
   plans: MealPlan[]
   uploadEnabled: boolean
+  members: DinerMember[]
+  meId: number
   switcher: React.ReactNode
 }) {
   const spaceId = currentSpace?.id ?? 0
@@ -312,6 +334,9 @@ function MealDayView({
       notes: '按菜谱打卡',
       images: [],
       eaten_at: hhmm,
+      eaten_at_source: 'auto',
+      // Same "who ate" as the last log this person recorded here (just themselves by default).
+      ...(members.length > 1 ? { diner_ids: loadDinerPreference(spaceId, members, meId) } : {}),
     })
     flashNotice(`已按菜谱记录${MEAL_LABELS[meal]}`)
     invalidate(shownDate)
@@ -483,6 +508,7 @@ function MealDayView({
                                       {entry.eaten_at}
                                     </span>
                                   )}
+                                  <DinerTag log={entry} members={members} />
                                   <LogAttribution log={entry} />
                                 </div>
                               </div>
@@ -591,6 +617,9 @@ function MealDayView({
           dishes={dishes}
           plannedDishesForSlot={plannedByMeal[modalState.mealType]}
           uploadEnabled={uploadEnabled}
+          members={members}
+          meId={meId}
+          spaceId={spaceId}
           onClose={() => setModalState((prev) => ({ ...prev, open: false, editing: null }))}
           onSave={handleSaveLog}
         />
