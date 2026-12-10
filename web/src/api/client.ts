@@ -10,6 +10,7 @@ import type {
   MailRecipientCandidate,
   MailRecipientMode,
   MealLog,
+  MealLogInput,
   MealPlan,
   MealType,
   PlanItem,
@@ -412,6 +413,7 @@ export const api = {
     to?: string
     count_from?: string
     count_to?: string
+    with_earliest?: boolean
   }) => {
     const qs = new URLSearchParams()
     if (params?.date) qs.set('date', params.date)
@@ -419,13 +421,14 @@ export const api = {
     if (params?.to) qs.set('to', params.to)
     if (params?.count_from) qs.set('count_from', params.count_from)
     if (params?.count_to) qs.set('count_to', params.count_to)
+    if (params?.with_earliest) qs.set('with_earliest', '1')
     const q = qs.toString()
-    return request<{ logs: MealLog[]; counts?: Record<string, number> }>(
+    return request<{ logs: MealLog[]; counts?: Record<string, number>; earliest?: string }>(
       `/api/meal-logs${q ? `?${q}` : ''}`
     )
   },
   createMealLog: (
-    payload: Omit<MealLog, 'id' | 'space_id' | 'user_id' | 'author_name' | 'created_at' | 'updated_at'>
+    payload: MealLogInput
   ) =>
     request<{ log: MealLog }>('/api/meal-logs', {
       method: 'POST',
@@ -433,7 +436,7 @@ export const api = {
     }),
   updateMealLog: (
     id: number,
-    payload: Omit<MealLog, 'id' | 'space_id' | 'user_id' | 'author_name' | 'created_at' | 'updated_at'>
+    payload: MealLogInput
   ) =>
     request<{ log: MealLog }>(`/api/meal-logs/${id}`, {
       method: 'PUT',

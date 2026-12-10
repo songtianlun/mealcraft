@@ -143,6 +143,9 @@ export interface MealLog {
   space_id: number
   user_id: number
   author_name?: string
+  /** User who last edited the log; 0 for legacy rows. */
+  updated_by?: number
+  updater_name?: string
   log_date: string // YYYY-MM-DD
   meal_type: MealType
   title: string
@@ -153,6 +156,12 @@ export interface MealLog {
   created_at: string
   updated_at: string
 }
+
+/** Fields the client sends when creating or editing a meal log. */
+export type MealLogInput = Omit<
+  MealLog,
+  'id' | 'space_id' | 'user_id' | 'author_name' | 'updated_by' | 'updater_name' | 'created_at' | 'updated_at'
+>
 
 export interface IngredientSuggestion {
   name: string

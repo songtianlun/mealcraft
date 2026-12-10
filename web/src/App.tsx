@@ -6,7 +6,7 @@ import { AdminPage } from './pages/AdminPage'
 import { AuthPage } from './pages/AuthPage'
 import { DishesPage } from './pages/DishesPage'
 import { MailPoliciesPage } from './pages/MailPoliciesPage'
-import { MealLogPage, getTodayString } from './pages/MealLogPage'
+import { MealLogPage, getTodayString, type MealLogView } from './pages/MealLogPage'
 import { PlannerPage } from './pages/PlannerPage'
 import { SpacesPage } from './pages/SpacesPage'
 import type { AuthStatus, Space, SpaceInvitation, User } from './types'
@@ -17,6 +17,7 @@ interface AppRoute {
   tab: NavTab
   planId: number | null
   logDate?: string | null
+  logView?: MealLogView
 }
 
 function parseRouteFromPath(pathname: string): AppRoute {
@@ -33,6 +34,7 @@ function parseRouteFromPath(pathname: string): AppRoute {
   if (logDateMatch) {
     return { tab: 'logs', planId: null, logDate: logDateMatch[1] }
   }
+  if (clean === '/logs/all') return { tab: 'logs', planId: null, logDate: null, logView: 'all' }
   if (clean === '/logs' || clean === '/') return { tab: 'logs', planId: null, logDate: null }
   if (clean === '/dishes') return { tab: 'dishes', planId: null }
   if (clean === '/spaces') return { tab: 'spaces', planId: null }
@@ -43,6 +45,7 @@ function parseRouteFromPath(pathname: string): AppRoute {
 
 function routeToPath(route: AppRoute): string {
   if (route.tab === 'logs') {
+    if (route.logView === 'all') return '/logs/all'
     if (route.logDate && route.logDate !== getTodayString()) {
       return `/logs/${route.logDate}`
     }
@@ -234,8 +237,12 @@ export default function App() {
       {activeTab === 'logs' && (
         <MealLogPage
           currentSpace={currentSpace}
+          view={route.logView || 'day'}
           selectedDate={selectedLogDate}
-          onChangeDate={(date) => navigate({ tab: 'logs', planId: null, logDate: date })}
+          onChangeDate={(date, options) => navigate({ tab: 'logs', planId: null, logDate: date }, options)}
+          onChangeView={(view) =>
+            navigate({ tab: 'logs', planId: null, logDate: view === 'day' ? route.logDate : null, logView: view })
+          }
         />
       )}
       {activeTab === 'planner' && (

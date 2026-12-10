@@ -31,6 +31,9 @@
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
+    /* Stop iOS from inflating text in landscape, which skews the layout's proportions. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     background-color: var(--color-canvas);
   }
 
@@ -68,6 +71,32 @@
   input[type="radio"] {
     accent-color: var(--color-brand-600);
   }
+
+  /* iOS Safari gives date/time inputs a fixed intrinsic width that ignores width:100%,
+     pushing them past their container and making the whole page wider than the screen. */
+  input[type="date"],
+  input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+  }
+  input::-webkit-date-and-time-value {
+    text-align: left;
+  }
+  input[type="search"]::-webkit-search-cancel-button {
+    display: none;
+  }
+}
+
+/* iOS Safari zooms the page when focusing a field whose font is under 16px and does not
+   zoom back out, leaving the app mis-scaled. Keep text inputs at 16px on phones.
+   (Unlayered so it wins over the text-sm utilities on .field and friends.) */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 /* ------------------------------------------------------------------
@@ -101,7 +130,7 @@
   }
 
   .field {
-    @apply w-full h-10 px-3.5 rounded-xl border border-stone-200 bg-white text-sm text-stone-800 placeholder:text-stone-400 transition focus:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15;
+    @apply w-full min-w-0 h-10 px-3.5 rounded-xl border border-stone-200 bg-white text-sm text-stone-800 placeholder:text-stone-400 transition focus:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15;
   }
 
   .chip {
@@ -133,6 +162,38 @@
   from {
     opacity: 0;
     transform: translateY(16px);
+  }
+}
+
+/* Directional slide used when moving between days / weeks / months. */
+@keyframes slide-next {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+@keyframes slide-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+
+.animate-slide-next {
+  animation: slide-next 0.32s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+.animate-slide-prev {
+  animation: slide-prev 0.32s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

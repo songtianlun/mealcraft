@@ -231,19 +231,22 @@ type Dish struct {
 
 // MealLog represents one daily dining record (e.g. today's breakfast/lunch/dinner/snack) with optional photos.
 type MealLog struct {
-	ID         int64     `json:"id"`
-	SpaceID    int64     `json:"space_id"`
-	UserID     int64     `json:"user_id"`
-	AuthorName string    `json:"author_name,omitempty"`
-	LogDate    string    `json:"log_date"`  // YYYY-MM-DD
-	MealType   string    `json:"meal_type"` // breakfast | lunch | dinner | snack
-	Title      string    `json:"title"`
-	DishIDs    []int64   `json:"dish_ids"`
-	Notes      string    `json:"notes"`
-	Images     []string  `json:"images"`
-	EatenAt    string    `json:"eaten_at,omitempty"` // optional HH:MM
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	ID         int64  `json:"id"`
+	SpaceID    int64  `json:"space_id"`
+	UserID     int64  `json:"user_id"`
+	AuthorName string `json:"author_name,omitempty"`
+	// UpdatedBy is the user who last modified the log (0 when unknown, e.g. legacy rows).
+	UpdatedBy   int64     `json:"updated_by"`
+	UpdaterName string    `json:"updater_name,omitempty"`
+	LogDate     string    `json:"log_date"`  // YYYY-MM-DD
+	MealType    string    `json:"meal_type"` // breakfast | lunch | dinner | snack
+	Title       string    `json:"title"`
+	DishIDs     []int64   `json:"dish_ids"`
+	Notes       string    `json:"notes"`
+	Images      []string  `json:"images"`
+	EatenAt     string    `json:"eaten_at,omitempty"` // optional HH:MM
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 // IngredientSuggestion helps autocomplete ingredient names and default units.

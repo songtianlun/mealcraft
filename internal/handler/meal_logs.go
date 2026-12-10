@@ -49,6 +49,11 @@ func (s *Server) handleListMealLogs(w http.ResponseWriter, r *http.Request) {
 			resp["counts"] = counts
 		}
 	}
+	if r.URL.Query().Get("with_earliest") == "1" {
+		if earliest, err := s.store.EarliestMealLogDate(spaceID); err == nil {
+			resp["earliest"] = earliest
+		}
+	}
 	writeJSON(w, http.StatusOK, resp)
 }
 
@@ -106,7 +111,7 @@ func (s *Server) handleUpdateMealLog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updated, err := s.store.UpdateMealLog(spaceID, id, req)
+	updated, err := s.store.UpdateMealLog(currentUser(r).ID, spaceID, id, req)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "餐饮记录不存在")

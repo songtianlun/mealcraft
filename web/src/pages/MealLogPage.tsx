@@ -1,118 +1,38 @@
-import { useEffect, useMemo, useState } from 'react'
-import {
-  CalendarDays,
-  Camera,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  Coffee,
-  Edit3,
-  Moon,
-  Plus,
-  Sparkles,
-  Sun,
-  Trash2,
-  X,
-} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Camera, CalendarDays, Clock, Edit3, List, Plus, Trash2 } from 'lucide-react'
 import { api } from '../api/client'
+import { DateNavigator, slideClass } from '../components/DateNavigator'
 import { MealLogModal } from '../components/MealLogModal'
-import { Callout, Fab, LoadingBlock, PageHeader } from '../components/ui'
+import { LogAttribution } from '../components/MemberAvatar'
+import { PhotoLightbox } from '../components/PhotoLightbox'
+import { Callout, Fab, LoadingBlock } from '../components/ui'
+import { useSlideDirection } from '../hooks/useSlideDirection'
+import { useHorizontalSwipe } from '../hooks/useSwipe'
 import {
   ALL_MEALS,
   MEAL_LABELS,
   canEditSpace,
   type Dish,
   type MealLog,
+  type MealLogInput,
   type MealPlan,
   type MealType,
   type Space,
 } from '../types'
+import { addDays, formatMonthDayWeek, getTodayString, getWeekDates, relativeDayLabel } from '../utils/date'
+import { MEAL_META, defaultMealByHour } from '../utils/mealMeta'
+import { MealHistoryView } from './MealHistoryView'
+
+export { getTodayString }
+
+export type MealLogView = 'day' | 'all'
 
 interface MealLogPageProps {
   currentSpace: Space | null
+  view: MealLogView
   selectedDate: string
-  onChangeDate: (date: string) => void
-}
-
-const WEEKDAY_SHORT = ['日', '一', '二', '三', '四', '五', '六']
-
-const MEAL_META: Record<
-  MealType,
-  {
-    icon: typeof Coffee
-    hint: string
-    badgeBg: string
-    emptyPrompt: string
-  }
-> = {
-  breakfast: {
-    icon: Coffee,
-    hint: '晨间开启元气',
-    badgeBg: 'bg-amber-100 text-amber-700',
-    emptyPrompt: '记下早餐吃了什么',
-  },
-  lunch: {
-    icon: Sun,
-    hint: '午间能量补给',
-    badgeBg: 'bg-orange-100 text-orange-700',
-    emptyPrompt: '记下午餐吃了什么',
-  },
-  dinner: {
-    icon: Moon,
-    hint: '温暖晚间时光',
-    badgeBg: 'bg-indigo-100 text-indigo-700',
-    emptyPrompt: '记下晚餐吃了什么',
-  },
-  snack: {
-    icon: Sparkles,
-    hint: '下午茶 · 零食 · 夜宵',
-    badgeBg: 'bg-emerald-100 text-emerald-700',
-    emptyPrompt: '记下零食、水果或下午茶',
-  },
-}
-
-export function getTodayString(): string {
-  const d = new Date()
-  return formatDateYMD(d)
-}
-
-function formatDateYMD(d: Date): string {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
-
-function parseYMD(s: string): Date {
-  const [y, m, d] = s.split('-').map(Number)
-  return new Date(y, (m || 1) - 1, d || 1)
-}
-
-function addDays(ymd: string, delta: number): string {
-  const d = parseYMD(ymd)
-  d.setDate(d.getDate() + delta)
-  return formatDateYMD(d)
-}
-
-function getWeekDates(centerYMD: string): string[] {
-  const d = parseYMD(centerYMD)
-  const dayOfWeek = d.getDay() // 0=Sun..6=Sat
-  const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
-  const mon = new Date(d)
-  mon.setDate(d.getDate() + diffToMon)
-  return Array.from({ length: 7 }, (_, i) => {
-    const cur = new Date(mon)
-    cur.setDate(mon.getDate() + i)
-    return formatDateYMD(cur)
-  })
-}
-
-function defaultMealByHour(): MealType {
-  const h = new Date().getHours()
-  if (h < 10) return 'breakfast'
-  if (h < 15) return 'lunch'
-  if (h < 21) return 'dinner'
-  return 'snack'
+  onChangeDate: (date: string, options?: { replace?: boolean }) => void
+  onChangeView: (view: MealLogView) => void
 }
 
 function greetingByHour(): string {
@@ -124,13 +44,116 @@ function greetingByHour(): string {
   return '夜深了，补记一下今天的饮食吧'
 }
 
-export function MealLogPage({ currentSpace, selectedDate, onChangeDate }: MealLogPageProps) {
-  const [logs, setLogs] = useState<MealLog[]>([])
-  const [weekCounts, setWeekCounts] = useState<Record<string, number>>({})
+/** Segmented switch between the per-day journal and the dense all-records list. */
+function LogViewSwitch({ view, onChange }: { view: MealLogView; onChange: (v: MealLogView) => void }) {
+  const items: { v: MealLogView; label: string; icon: typeof List }[] = [
+    { v: 'day', label: '按天记录', icon: CalendarDays },
+    { v: 'all', label: '全部记录', icon: List },
+  ]
+  return (
+    <div role="tablist" className="relative inline-grid grid-cols-2 p-1 rounded-xl bg-stone-200/60">
+      <span
+        aria-hidden
+        className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-[10px] bg-white shadow-[var(--shadow-card)] transition-transform duration-300 ease-[cubic-bezier(0.22,0.8,0.24,1)]"
+        style={{ transform: view === 'all' ? 'translateX(100%)' : undefined }}
+      />
+      {items.map(({ v, label, icon: Icon }) => (
+        <button
+          key={v}
+          type="button"
+          role="tab"
+          aria-selected={view === v}
+          onClick={() => onChange(v)}
+          className={`relative z-10 h-8 px-3.5 rounded-[10px] inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold transition-colors cursor-pointer ${
+            view === v ? 'text-stone-900' : 'text-stone-500 hover:text-stone-800'
+          }`}
+        >
+          <Icon className={`w-4 h-4 ${view === v ? 'text-brand-600' : ''}`} />
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function MealLogPage({ currentSpace, view, selectedDate, onChangeDate, onChangeView }: MealLogPageProps) {
   const [dishes, setDishes] = useState<Dish[]>([])
   const [plans, setPlans] = useState<MealPlan[]>([])
   const [uploadEnabled, setUploadEnabled] = useState(false)
-  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let alive = true
+    Promise.all([
+      api.listDishes().catch(() => ({ dishes: [] as Dish[] })),
+      api.listPlans().catch(() => ({ plans: [] as MealPlan[] })),
+      api.uploadStatus().catch(() => ({ enabled: false })),
+    ]).then(([dRes, pRes, upRes]) => {
+      if (!alive) return
+      setDishes(dRes.dishes || [])
+      setPlans(pRes.plans || [])
+      setUploadEnabled(Boolean(upRes.enabled))
+    })
+    return () => {
+      alive = false
+    }
+  }, [currentSpace?.id])
+
+  const switcher = <LogViewSwitch view={view} onChange={onChangeView} />
+
+  if (view === 'all') {
+    return (
+      <MealHistoryView
+        key={currentSpace?.id}
+        currentSpace={currentSpace}
+        dishes={dishes}
+        uploadEnabled={uploadEnabled}
+        switcher={switcher}
+        onOpenDay={(date) => onChangeDate(date)}
+      />
+    )
+  }
+
+  return (
+    <MealDayView
+      currentSpace={currentSpace}
+      selectedDate={selectedDate}
+      onChangeDate={onChangeDate}
+      dishes={dishes}
+      plans={plans}
+      uploadEnabled={uploadEnabled}
+      switcher={switcher}
+    />
+  )
+}
+
+function MealDayView({
+  currentSpace,
+  selectedDate,
+  onChangeDate,
+  dishes,
+  plans,
+  uploadEnabled,
+  switcher,
+}: {
+  currentSpace: Space | null
+  selectedDate: string
+  onChangeDate: (date: string, options?: { replace?: boolean }) => void
+  dishes: Dish[]
+  plans: MealPlan[]
+  uploadEnabled: boolean
+  switcher: React.ReactNode
+}) {
+  const spaceId = currentSpace?.id ?? 0
+  // The day whose logs are on screen; lags behind selectedDate while an uncached day loads,
+  // so the old content stays visible (dimmed) instead of flashing a spinner.
+  const [shown, setShown] = useState<{ date: string; logs: MealLog[] } | null>(null)
+  const [weekCounts, setWeekCounts] = useState<Record<string, number>>({})
+  const [dayLoading, setDayLoading] = useState(false)
+  const [reloadTick, setReloadTick] = useState(0)
+  const [dragX, setDragX] = useState(0)
+  const dayCache = useRef(new Map<string, MealLog[]>())
+  const countCache = useRef(new Map<string, Record<string, number>>())
+
   const [modalState, setModalState] = useState<{
     open: boolean
     editing: MealLog | null
@@ -143,35 +166,91 @@ export function MealLogPage({ currentSpace, selectedDate, onChangeDate }: MealLo
   const today = getTodayString()
   const isToday = selectedDate === today
   const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate])
+  const weekStart = weekDates[0]
 
-  async function loadAll() {
-    setLoading(true)
-    try {
-      const [lRes, dRes, pRes, upRes] = await Promise.all([
-        api.listMealLogs({
-          date: selectedDate,
-          count_from: weekDates[0],
-          count_to: weekDates[6],
-        }),
-        api.listDishes(),
-        api.listPlans(),
-        api.uploadStatus().catch(() => ({ enabled: false })),
-      ])
-      setLogs(lRes.logs || [])
-      setWeekCounts(lRes.counts || {})
-      setDishes(dRes.dishes || [])
-      setPlans(pRes.plans || [])
-      setUploadEnabled(Boolean(upRes.enabled))
-    } finally {
-      setLoading(false)
-    }
-  }
+  // Space switch: drop everything cached for the old space.
+  useEffect(() => {
+    dayCache.current.clear()
+    countCache.current.clear()
+    setShown(null)
+  }, [spaceId])
 
   useEffect(() => {
-    void loadAll()
-  }, [currentSpace?.id, selectedDate])
+    const dayKey = `${spaceId}:${selectedDate}`
+    const weekKey = `${spaceId}:${weekStart}`
+    const cachedDay = dayCache.current.get(dayKey)
+    const cachedCounts = countCache.current.get(weekKey)
+    if (cachedDay) setShown({ date: selectedDate, logs: cachedDay })
+    if (cachedCounts) setWeekCounts(cachedCounts)
+    setDayLoading(!cachedDay)
 
-  // Find planned dishes for the selected date's weekday (1=Mon..7=Sun) from the latest confirmed plan
+    let alive = true
+    api
+      .listMealLogs({ date: selectedDate, count_from: weekDates[0], count_to: weekDates[6] })
+      .then((res) => {
+        const logs = res.logs || []
+        const counts = res.counts || {}
+        dayCache.current.set(dayKey, logs)
+        countCache.current.set(weekKey, counts)
+        if (!alive) return
+        setShown({ date: selectedDate, logs })
+        setWeekCounts(counts)
+        // Warm the neighbours so swiping to them is instant.
+        for (const d of [addDays(selectedDate, -1), addDays(selectedDate, 1)]) {
+          const k = `${spaceId}:${d}`
+          if (!dayCache.current.has(k)) {
+            api
+              .listMealLogs({ date: d })
+              .then((r) => dayCache.current.set(k, r.logs || []))
+              .catch(() => {})
+          }
+        }
+      })
+      .catch(() => {
+        if (alive) setShown((prev) => prev ?? { date: selectedDate, logs: [] })
+      })
+      .finally(() => {
+        if (alive) setDayLoading(false)
+      })
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spaceId, selectedDate, reloadTick])
+
+  function invalidate(...dates: string[]) {
+    for (const d of dates) {
+      dayCache.current.delete(`${spaceId}:${d}`)
+      countCache.current.delete(`${spaceId}:${getWeekDates(d)[0]}`)
+    }
+    setReloadTick((t) => t + 1)
+  }
+
+  const swipe = useHorizontalSwipe({
+    onSwipeLeft: () => onChangeDate(addDays(selectedDate, 1), { replace: true }),
+    onSwipeRight: () => onChangeDate(addDays(selectedDate, -1), { replace: true }),
+    onDrag: setDragX,
+    threshold: 72,
+  })
+
+  // ← / → switch days on desktop when nothing else has focus.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (modalState.open || lightboxUrl) return
+      const t = e.target as HTMLElement
+      if (t.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (e.key === 'ArrowLeft') onChangeDate(addDays(selectedDate, -1), { replace: true })
+      if (e.key === 'ArrowRight') onChangeDate(addDays(selectedDate, 1), { replace: true })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selectedDate, onChangeDate, modalState.open, lightboxUrl])
+
+  const shownDate = shown?.date ?? selectedDate
+  const logs = shown?.logs ?? []
+  const contentDir = useSlideDirection(shownDate)
+
+  // Planned dishes for the shown weekday (1=Mon..7=Sun) from the latest confirmed plan.
   const plannedByMeal = useMemo(() => {
     const map: Record<MealType, { dishId: number; name: string }[]> = {
       breakfast: [],
@@ -181,7 +260,7 @@ export function MealLogPage({ currentSpace, selectedDate, onChangeDate }: MealLo
     }
     const targetPlan = plans.find((p) => p.status === 'confirmed') || plans[0]
     if (!targetPlan) return map
-    const jsDay = parseYMD(selectedDate).getDay()
+    const jsDay = new Date(shownDate + 'T00:00:00').getDay()
     const isoDay = jsDay === 0 ? 7 : jsDay
     for (const it of targetPlan.items || []) {
       if (it.day_of_week === isoDay && map[it.meal_type]) {
@@ -189,46 +268,26 @@ export function MealLogPage({ currentSpace, selectedDate, onChangeDate }: MealLo
       }
     }
     return map
-  }, [plans, selectedDate])
+  }, [plans, shownDate])
 
   const logsByMeal = useMemo(() => {
-    const map: Record<MealType, MealLog[]> = {
-      breakfast: [],
-      lunch: [],
-      dinner: [],
-      snack: [],
-    }
-    for (const l of logs) {
-      if (map[l.meal_type]) {
-        map[l.meal_type].push(l)
-      }
-    }
+    const map: Record<MealType, MealLog[]> = { breakfast: [], lunch: [], dinner: [], snack: [] }
+    for (const l of logs) map[l.meal_type]?.push(l)
     return map
   }, [logs])
 
-  const dishById = useMemo(() => {
-    const m = new Map<number, Dish>()
-    for (const d of dishes) m.set(d.id, d)
-    return m
-  }, [dishes])
+  const dishById = useMemo(() => new Map(dishes.map((d) => [d.id, d])), [dishes])
 
-  const totalPhotosToday = useMemo(
-    () => logs.reduce((acc, l) => acc + (l.images?.length || 0), 0),
-    [logs]
-  )
-  const recordedMealCount = useMemo(
-    () => ALL_MEALS.filter((m) => logsByMeal[m].length > 0).length,
-    [logsByMeal]
-  )
+  const totalPhotos = logs.reduce((acc, l) => acc + (l.images?.length || 0), 0)
+  const recordedMeals = ALL_MEALS.filter((m) => logsByMeal[m].length > 0)
 
   function flashNotice(msg: string) {
     setNotice(msg)
     setTimeout(() => setNotice(''), 2600)
   }
 
-  async function handleSaveLog(
-    payload: Omit<MealLog, 'id' | 'space_id' | 'user_id' | 'author_name' | 'created_at' | 'updated_at'>
-  ) {
+  async function handleSaveLog(payload: MealLogInput) {
+    const prevDate = modalState.editing?.log_date
     if (modalState.editing) {
       await api.updateMealLog(modalState.editing.id, payload)
       flashNotice('餐饮记录已更新')
@@ -236,11 +295,8 @@ export function MealLogPage({ currentSpace, selectedDate, onChangeDate }: MealLo
       await api.createMealLog(payload)
       flashNotice('已记下一餐！')
     }
-    if (payload.log_date !== selectedDate) {
-      onChangeDate(payload.log_date)
-    } else {
-      await loadAll()
-    }
+    invalidate(payload.log_date, ...(prevDate ? [prevDate] : []))
+    if (payload.log_date !== selectedDate) onChangeDate(payload.log_date)
   }
 
   async function handleQuickPlanCheckIn(meal: MealType) {
@@ -249,7 +305,7 @@ export function MealLogPage({ currentSpace, selectedDate, onChangeDate }: MealLo
     const now = new Date()
     const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
     await api.createMealLog({
-      log_date: selectedDate,
+      log_date: shownDate,
       meal_type: meal,
       title: planned.map((p) => p.name).join('、'),
       dish_ids: Array.from(new Set(planned.map((p) => p.dishId).filter((id) => id > 0))),
@@ -258,143 +314,70 @@ export function MealLogPage({ currentSpace, selectedDate, onChangeDate }: MealLo
       eaten_at: hhmm,
     })
     flashNotice(`已按菜谱记录${MEAL_LABELS[meal]}`)
-    await loadAll()
+    invalidate(shownDate)
   }
 
   async function handleDeleteLog(log: MealLog) {
     if (!window.confirm(`确定删除这条${MEAL_LABELS[log.meal_type]}记录「${log.title}」吗？`)) return
     await api.deleteMealLog(log.id)
     flashNotice('已删除记录')
-    await loadAll()
+    invalidate(log.log_date)
   }
-
-  const parsedDate = parseYMD(selectedDate)
-  const dateDisplay = `${parsedDate.getMonth() + 1}月${parsedDate.getDate()}日 周${WEEKDAY_SHORT[parsedDate.getDay()]}`
-
-  const weekStart = parseYMD(weekDates[0])
-  const weekEnd = parseYMD(weekDates[6])
-  const weekRangeLabel = `${weekStart.getMonth() + 1}月${weekStart.getDate()}日 – ${
-    weekEnd.getMonth() !== weekStart.getMonth() ? `${weekEnd.getMonth() + 1}月` : ''
-  }${weekEnd.getDate()}日`
 
   function openNew(meal: MealType) {
     setModalState({ open: true, editing: null, mealType: meal })
   }
 
-  return (
-    <div className="space-y-5 md:space-y-6">
-      <PageHeader
-        title={isToday ? greetingByHour() : `${dateDisplay} 的饮食`}
-        subtitle={
-          <span className="tabular-nums">
-            {isToday ? `今天 · ${dateDisplay}` : '补记或回顾这一天'} · 已记录 {recordedMealCount}/4 餐
-            {totalPhotosToday > 0 ? ` · ${totalPhotosToday} 张照片` : ''}
-          </span>
-        }
-        actions={
-          writable && (
-            <button type="button" onClick={() => openNew(defaultMealByHour())} className="btn btn-primary">
-              <Plus className="w-4 h-4" />
-              记录这一餐
-            </button>
-          )
-        }
-      />
+  const rel = relativeDayLabel(selectedDate, today)
+  const title = isToday ? greetingByHour() : `${rel ? rel + ' · ' : ''}${formatMonthDayWeek(selectedDate)}`
 
-      {/* Week navigator */}
-      <div className="card p-2 sm:p-2.5">
-        <div className="flex items-center justify-between px-1.5 pb-2 pt-0.5">
-          <span className="text-xs font-medium text-stone-500 tabular-nums">{weekRangeLabel}</span>
-          <div className="flex items-center gap-1.5">
-            {!isToday && (
-              <button
-                type="button"
-                onClick={() => onChangeDate(today)}
-                className="btn btn-sm btn-soft h-7"
-              >
-                回到今天
-              </button>
-            )}
-            <label className="relative btn-icon w-7 h-7" title="选择日期">
-              <CalendarDays className="w-4 h-4" />
-              <input
-                type="date"
-                aria-label="选择日期"
-                value={selectedDate}
-                onChange={(e) => {
-                  if (e.target.value) onChangeDate(e.target.value)
-                }}
-                onClick={(e) => {
-                  try {
-                    e.currentTarget.showPicker?.()
-                  } catch {
-                    /* older browsers fall back to native focus */
-                  }
-                }}
-                className="absolute inset-0 opacity-0 cursor-pointer"
-              />
-            </label>
-          </div>
-        </div>
-        <div className="flex items-center gap-1">
+  return (
+    <div className="space-y-4 md:space-y-5">
+      <div className="flex items-center justify-between gap-3">
+        {switcher}
+        {writable && (
           <button
             type="button"
-            onClick={() => onChangeDate(addDays(selectedDate, -7))}
-            title="上一周"
-            className="btn-icon w-8 h-14 shrink-0"
+            onClick={() => openNew(defaultMealByHour())}
+            className="btn btn-primary hidden md:inline-flex"
           >
-            <ChevronLeft className="w-4 h-4" />
+            <Plus className="w-4 h-4" />
+            记录这一餐
           </button>
-          <div className="flex-1 grid grid-cols-7 gap-1">
-            {weekDates.map((dStr) => {
-              const dt = parseYMD(dStr)
-              const active = dStr === selectedDate
-              const isDayToday = dStr === today
-              const count = weekCounts[dStr] || 0
-              return (
-                <button
-                  key={dStr}
-                  type="button"
-                  onClick={() => onChangeDate(dStr)}
-                  className={`h-14 rounded-xl flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
-                    active
-                      ? 'bg-brand-600 text-white shadow-[var(--shadow-brand)]'
-                      : 'hover:bg-stone-100 text-stone-700'
+        )}
+      </div>
+
+      <div className="min-w-0">
+        <h1
+          key={isToday ? 'greet' : selectedDate}
+          className="text-[21px] md:text-2xl font-bold text-stone-900 tracking-tight leading-snug animate-[fade-in_0.25s_ease-out]"
+        >
+          {title}
+        </h1>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5 text-sm text-stone-500 tabular-nums">
+          <span>{isToday ? `今天 · ${formatMonthDayWeek(selectedDate)}` : '补记或回顾这一天'}</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="flex gap-1" aria-hidden>
+              {ALL_MEALS.map((m) => (
+                <span
+                  key={m}
+                  className={`h-1.5 w-4 rounded-full transition-colors duration-300 ${
+                    logsByMeal[m].length > 0 ? MEAL_META[m].dot : 'bg-stone-200'
                   }`}
-                >
-                  <span
-                    className={`text-[11px] leading-none ${
-                      active ? 'text-white/80' : isDayToday ? 'text-brand-600 font-semibold' : 'text-stone-400'
-                    }`}
-                  >
-                    {isDayToday ? '今天' : `周${WEEKDAY_SHORT[dt.getDay()]}`}
-                  </span>
-                  <span
-                    className={`text-base font-bold leading-none tabular-nums ${
-                      !active && isDayToday ? 'text-brand-600' : ''
-                    }`}
-                  >
-                    {dt.getDate()}
-                  </span>
-                  <span
-                    className={`w-1 h-1 rounded-full ${
-                      count > 0 ? (active ? 'bg-white' : 'bg-emerald-500') : 'bg-transparent'
-                    }`}
-                  />
-                </button>
-              )
-            })}
-          </div>
-          <button
-            type="button"
-            onClick={() => onChangeDate(addDays(selectedDate, 7))}
-            title="下一周"
-            className="btn-icon w-8 h-14 shrink-0"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
+                />
+              ))}
+            </span>
+            已记录 {recordedMeals.length}/4 餐{totalPhotos > 0 ? ` · ${totalPhotos} 张照片` : ''}
+          </span>
         </div>
       </div>
+
+      <DateNavigator
+        selectedDate={selectedDate}
+        counts={weekCounts}
+        spaceId={spaceId}
+        onChange={(d) => onChangeDate(d, { replace: true })}
+      />
 
       {!writable && currentSpace && (
         <Callout tone="readonly">你在「{currentSpace.name}」为旁观（只读）权限，可浏览但不可修改记录。</Callout>
@@ -402,185 +385,193 @@ export function MealLogPage({ currentSpace, selectedDate, onChangeDate }: MealLo
 
       {notice && <Callout tone="success">{notice}</Callout>}
 
-      {loading ? (
+      {!shown ? (
         <LoadingBlock label="正在加载餐饮记录..." />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
-          {ALL_MEALS.map((meal) => {
-            const meta = MEAL_META[meal]
-            const Icon = meta.icon
-            const slotLogs = logsByMeal[meal]
-            const planned = plannedByMeal[meal]
+        <div className="overflow-x-clip touch-pan-y" {...swipe}>
+          <div
+            key={shownDate}
+            className={`grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 ${slideClass(contentDir)} transition-opacity duration-200 ${
+              dayLoading ? 'opacity-55' : ''
+            }`}
+            style={{
+              transform: dragX ? `translateX(${dragX}px)` : undefined,
+              transition: dragX ? 'none' : 'transform 0.25s ease-out, opacity 0.2s',
+            }}
+            aria-busy={dayLoading}
+          >
+            {ALL_MEALS.map((meal) => {
+              const meta = MEAL_META[meal]
+              const Icon = meta.icon
+              const slotLogs = logsByMeal[meal]
+              const planned = plannedByMeal[meal]
 
-            return (
-              <section key={meal} className="card overflow-hidden flex flex-col">
-                <div className="px-4 pt-4 pb-3 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${meta.badgeBg}`}
-                    >
-                      <Icon className="w-[18px] h-[18px]" />
+              return (
+                <section key={meal} className="card overflow-hidden flex flex-col">
+                  <div className="px-4 pt-4 pb-3 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${meta.badge}`}>
+                        <Icon className="w-[18px] h-[18px]" />
+                      </div>
+                      <div className="min-w-0">
+                        <h2 className="font-semibold text-stone-900 text-[15px] leading-tight">{MEAL_LABELS[meal]}</h2>
+                        <p className="text-xs text-stone-400 truncate mt-0.5">
+                          {slotLogs.length > 0 ? `已记录 ${slotLogs.length} 条` : meta.hint}
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <h2 className="font-semibold text-stone-900 text-[15px] leading-tight">
-                        {MEAL_LABELS[meal]}
-                      </h2>
-                      <p className="text-xs text-stone-400 truncate mt-0.5">
-                        {slotLogs.length > 0 ? `已记录 ${slotLogs.length} 条` : meta.hint}
-                      </p>
-                    </div>
+                    {writable && (
+                      <button
+                        type="button"
+                        onClick={() => openNew(meal)}
+                        title={`记录${MEAL_LABELS[meal]}`}
+                        aria-label={`记录${MEAL_LABELS[meal]}`}
+                        className="btn-icon bg-stone-100/80 hover:bg-brand-50 hover:text-brand-700"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
-                  {writable && (
-                    <button
-                      type="button"
-                      onClick={() => openNew(meal)}
-                      title={`记录${MEAL_LABELS[meal]}`}
-                      className="btn-icon bg-stone-100/80 hover:bg-brand-50 hover:text-brand-700"
-                    >
-                      <Plus className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
 
-                <div className="px-4 pb-4 flex-1 flex flex-col gap-2.5">
-                  {slotLogs.length === 0 ? (
-                    <>
-                      {writable ? (
-                        <button
-                          type="button"
-                          onClick={() => openNew(meal)}
-                          className="w-full h-14 px-4 rounded-xl border border-dashed border-stone-200 hover:border-brand-300 hover:bg-brand-50/40 flex items-center justify-center gap-2 text-sm text-stone-400 hover:text-brand-700 transition cursor-pointer"
-                        >
-                          {uploadEnabled ? <Camera className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-                          {meta.emptyPrompt}
-                        </button>
-                      ) : (
-                        <div className="h-14 rounded-xl bg-stone-50 flex items-center justify-center text-sm text-stone-400">
-                          暂无{MEAL_LABELS[meal]}记录
-                        </div>
-                      )}
-
-                      {writable && planned.length > 0 && (
-                        <div className="pl-3 pr-1.5 py-1.5 rounded-xl bg-brand-50/70 flex items-center justify-between gap-2">
-                          <div className="min-w-0 text-xs text-brand-900 truncate">
-                            <span className="text-brand-600 font-semibold mr-1">计划</span>
-                            {planned.map((p) => p.name).join('、')}
-                          </div>
+                  <div className="px-4 pb-4 flex-1 flex flex-col gap-2.5">
+                    {slotLogs.length === 0 ? (
+                      <>
+                        {writable ? (
                           <button
                             type="button"
-                            onClick={() => void handleQuickPlanCheckIn(meal)}
-                            className="btn btn-sm btn-primary h-7 shadow-none shrink-0"
+                            onClick={() => openNew(meal)}
+                            className="w-full h-14 px-4 rounded-xl border border-dashed border-stone-200 hover:border-brand-300 hover:bg-brand-50/40 flex items-center justify-center gap-2 text-sm text-stone-400 hover:text-brand-700 transition cursor-pointer"
                           >
-                            按菜谱打卡
+                            {uploadEnabled ? <Camera className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                            {meta.emptyPrompt}
                           </button>
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <div className="divide-y divide-stone-100">
-                      {slotLogs.map((entry) => (
-                        <article key={entry.id} className="group py-3 first:pt-0 last:pb-0 space-y-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="font-semibold text-stone-900 text-[15px] leading-snug">
-                                {entry.title}
+                        ) : (
+                          <div className="h-14 rounded-xl bg-stone-50 flex items-center justify-center text-sm text-stone-400">
+                            暂无{MEAL_LABELS[meal]}记录
+                          </div>
+                        )}
+
+                        {writable && planned.length > 0 && (
+                          <div className="pl-3 pr-1.5 py-1.5 rounded-xl bg-brand-50/70 flex items-center justify-between gap-2">
+                            <div className="min-w-0 text-xs text-brand-900 truncate">
+                              <span className="text-brand-600 font-semibold mr-1">计划</span>
+                              {planned.map((p) => p.name).join('、')}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void handleQuickPlanCheckIn(meal)}
+                              className="btn btn-sm btn-primary h-7 shadow-none shrink-0"
+                            >
+                              按菜谱打卡
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div className="divide-y divide-stone-100">
+                        {slotLogs.map((entry) => (
+                          <article key={entry.id} className="group py-3 first:pt-0 last:pb-0 space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="font-semibold text-stone-900 text-[15px] leading-snug break-words">
+                                  {entry.title || `${MEAL_LABELS[meal]}（照片记录）`}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1 text-xs text-stone-400">
+                                  {entry.eaten_at && (
+                                    <span className="inline-flex items-center gap-1 tabular-nums">
+                                      <Clock className="w-3 h-3" />
+                                      {entry.eaten_at}
+                                    </span>
+                                  )}
+                                  <LogAttribution log={entry} />
+                                </div>
                               </div>
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-stone-400">
-                                {entry.eaten_at && (
-                                  <span className="inline-flex items-center gap-1 tabular-nums">
-                                    <Clock className="w-3 h-3" />
-                                    {entry.eaten_at}
-                                  </span>
-                                )}
-                                {entry.author_name && <span>by {entry.author_name}</span>}
-                              </div>
+
+                              {writable && (
+                                <div className="flex items-center shrink-0 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setModalState({ open: true, editing: entry, mealType: entry.meal_type })
+                                    }
+                                    title="编辑"
+                                    aria-label="编辑"
+                                    className="btn-icon w-8 h-8"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleDeleteLog(entry)}
+                                    title="删除"
+                                    aria-label="删除"
+                                    className="btn-icon w-8 h-8 hover:text-red-600 hover:bg-red-50"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              )}
                             </div>
 
-                            {writable && (
-                              <div className="flex items-center shrink-0 md:opacity-0 md:group-hover:opacity-100 transition">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setModalState({
-                                      open: true,
-                                      editing: entry,
-                                      mealType: entry.meal_type,
-                                    })
-                                  }
-                                  title="编辑"
-                                  className="btn-icon w-8 h-8"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => void handleDeleteLog(entry)}
-                                  title="删除"
-                                  className="btn-icon w-8 h-8 hover:text-red-600 hover:bg-red-50"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
+                            {entry.dish_ids.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {entry.dish_ids.map((id) => {
+                                  const d = dishById.get(id)
+                                  if (!d) return null
+                                  return (
+                                    <span key={id} className="chip bg-stone-100 text-stone-600">
+                                      {d.name}
+                                    </span>
+                                  )
+                                })}
                               </div>
                             )}
-                          </div>
 
-                          {entry.dish_ids.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5">
-                              {entry.dish_ids.map((id) => {
-                                const d = dishById.get(id)
-                                if (!d) return null
-                                return (
-                                  <span key={id} className="chip bg-stone-100 text-stone-600">
-                                    {d.name}
-                                  </span>
-                                )
-                              })}
-                            </div>
-                          )}
+                            {entry.notes && (
+                              <p className="text-sm text-stone-600 leading-relaxed whitespace-pre-wrap break-words">
+                                {entry.notes}
+                              </p>
+                            )}
 
-                          {entry.notes && (
-                            <p className="text-sm text-stone-600 leading-relaxed whitespace-pre-wrap">
-                              {entry.notes}
-                            </p>
-                          )}
-
-                          {entry.images.length > 0 && (
-                            <div
-                              className={`grid gap-1.5 ${
-                                entry.images.length === 1
-                                  ? 'grid-cols-1'
-                                  : entry.images.length === 2
-                                  ? 'grid-cols-2'
-                                  : 'grid-cols-3'
-                              }`}
-                            >
-                              {entry.images.map((url) => (
-                                <button
-                                  key={url}
-                                  type="button"
-                                  onClick={() => setLightboxUrl(url)}
-                                  className={`overflow-hidden rounded-xl bg-stone-100 cursor-zoom-in ${
-                                    entry.images.length === 1 ? 'h-48' : 'aspect-square'
-                                  }`}
-                                >
-                                  <img
-                                    src={url}
-                                    alt={entry.title}
-                                    loading="lazy"
-                                    className="w-full h-full object-cover hover:scale-[1.03] transition duration-300"
-                                  />
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </article>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </section>
-            )
-          })}
+                            {entry.images.length > 0 && (
+                              <div
+                                className={`grid gap-1.5 ${
+                                  entry.images.length === 1
+                                    ? 'grid-cols-1'
+                                    : entry.images.length === 2
+                                    ? 'grid-cols-2'
+                                    : 'grid-cols-3'
+                                }`}
+                              >
+                                {entry.images.map((url) => (
+                                  <button
+                                    key={url}
+                                    type="button"
+                                    onClick={() => setLightboxUrl(url)}
+                                    className={`overflow-hidden rounded-xl bg-stone-100 cursor-zoom-in ${
+                                      entry.images.length === 1 ? 'aspect-[4/3] max-h-56' : 'aspect-square'
+                                    }`}
+                                  >
+                                    <img
+                                      src={url}
+                                      alt={entry.title}
+                                      loading="lazy"
+                                      className="w-full h-full object-cover hover:scale-[1.03] transition duration-300"
+                                    />
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )
+            })}
+          </div>
+          <p className="md:hidden text-center text-[11px] text-stone-400 mt-4">左右滑动切换日期</p>
         </div>
       )}
 
@@ -592,7 +583,6 @@ export function MealLogPage({ currentSpace, selectedDate, onChangeDate }: MealLo
         />
       )}
 
-      {/* Create / Edit Modal */}
       {modalState.open && writable && (
         <MealLogModal
           initial={modalState.editing}
@@ -606,27 +596,7 @@ export function MealLogPage({ currentSpace, selectedDate, onChangeDate }: MealLo
         />
       )}
 
-      {/* Photo Lightbox */}
-      {lightboxUrl && (
-        <div
-          onClick={() => setLightboxUrl('')}
-          className="fixed inset-0 z-[70] bg-stone-950/85 backdrop-blur-xs flex items-center justify-center p-4 cursor-zoom-out"
-        >
-          <button
-            type="button"
-            onClick={() => setLightboxUrl('')}
-            className="absolute top-4 right-4 p-2 rounded-full bg-white/15 hover:bg-white/25 text-white cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <img
-            src={lightboxUrl}
-            alt="餐食照片大图"
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-full max-h-[88dvh] rounded-2xl shadow-2xl object-contain"
-          />
-        </div>
-      )}
+      {lightboxUrl && <PhotoLightbox url={lightboxUrl} onClose={() => setLightboxUrl('')} />}
     </div>
   )
 }
