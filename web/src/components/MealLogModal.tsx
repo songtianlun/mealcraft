@@ -1,7 +1,18 @@
-import { useMemo, useRef, useState } from 'react'
-import { Camera, Check, Clock, Plus, Sparkles, Utensils, X } from 'lucide-react'
-import { ALL_MEALS, MEAL_LABELS, type Dish, type MealLog, type MealLogInput, type MealType } from '../types'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Camera, Check, Clock, Plus, Sparkles, Users, Utensils, X } from 'lucide-react'
+import {
+  ALL_MEALS,
+  MEAL_LABELS,
+  type Dish,
+  type EatenAtSource,
+  type MealLog,
+  type MealLogInput,
+  type MealType,
+} from '../types'
+import { isFamilyMeal, loadDinerPreference, saveDinerPreference, type DinerMember } from '../utils/diners'
 import { compressAndUploadImage } from '../utils/imageUpload'
+import { readPhotoTakenAt, type PhotoTakenAt } from '../utils/photoTime'
+import { MemberAvatar } from './MemberAvatar'
 
 interface MealLogModalProps {
   initial?: MealLog | null
@@ -10,6 +21,10 @@ interface MealLogModalProps {
   dishes: Dish[]
   plannedDishesForSlot?: { dishId: number; name: string }[]
   uploadEnabled: boolean
+  /** Space members for the "who ate" picker; the picker is hidden with fewer than two. */
+  members: DinerMember[]
+  meId: number
+  spaceId: number
   onClose: () => void
   onSave: (
     payload: MealLogInput
@@ -30,6 +45,9 @@ export function MealLogModal({
   dishes,
   plannedDishesForSlot = [],
   uploadEnabled,
+  members,
+  meId,
+  spaceId,
   onClose,
   onSave,
 }: MealLogModalProps) {
@@ -37,6 +55,20 @@ export function MealLogModal({
   const [logDate, setLogDate] = useState(initial?.log_date || defaultDate)
   const [mealType, setMealType] = useState<MealType>(initial?.meal_type || defaultMealType)
   const [eatenAt, setEatenAt] = useState(initial?.eaten_at || currentHHMM())
+  // Where the date/time came from. Photos may fill it in, but never over a time someone picked
+  // by hand. Legacy edits ('' source with a saved time) are treated as manual to be safe.
+  const [timeSource, setTimeSource] = useState<EatenAtSource>(() => {
+    if (!initial) return 'auto'
+    if (initial.eaten_at_source) return initial.eaten_at_source
+    return initial.eaten_at ? 'manual' : 'auto'
+  })
+  const photoTimes = useRef(new Map<string, PhotoTakenAt>())
+  const showDiners = members.length > 1
+  const [dinerIds, setDinerIds] = useState<number[]>(() => {
+    if (initial) return initial.diner_ids || []
+    return loadDinerPreference(spaceId, members, meId)
+  })
+  const [dinersTouched, setDinersTouched] = useState(false)
   const [title, setTitle] = useState(initial?.title || '')
   const [dishIds, setDishIds] = useState<number[]>(initial?.dish_ids || [])
   const [notes, setNotes] = useState(initial?.notes || '')
@@ -93,7 +125,10 @@ export function MealLogModal({
     try {
       const uploadedUrls: string[] = []
       for (const file of batch) {
+        // Read EXIF from the original: compression re-encodes and strips it.
+        const takenAt = await readPhotoTakenAt(file)
         const url = await compressAndUploadImage(file, 'logs')
+        if (takenAt) photoTimes.current.set(url, takenAt)
         uploadedUrls.push(url)
       }
       setImages((prev) => [...prev, ...uploadedUrls].slice(0, 6))
@@ -108,6 +143,46 @@ export function MealLogModal({
     setImages((prev) => prev.filter((u) => u !== url))
   }
 
+  // Follow the earliest attached photo's capture time (date + time) unless set by hand.
+  // Re-runs as photos are added/removed; a manual edit at any point stops it for good.
+  useEffect(() => {
+    if (timeSource === 'manual') return
+    let earliest: PhotoTakenAt | null = null
+    for (const u of images) {
+      const t = photoTimes.current.get(u)
+      if (t && (!earliest || t.key < earliest.key)) earliest = t
+    }
+    if (!earliest) return
+    setLogDate(earliest.date)
+    setEatenAt(earliest.time)
+    setTimeSource('photo')
+  }, [images, timeSource])
+
+  function toggleDiner(id: number) {
+    setDinersTouched(true)
+    setDinerIds((prev) => {
+      if (prev.includes(id)) {
+        const next = prev.filter((x) => x !== id)
+        return next.length > 0 ? next : prev // someone has to have eaten it
+      }
+      return [...prev, id]
+    })
+  }
+
+  function pickFamily() {
+    setDinersTouched(true)
+    setDinerIds(members.map((m) => m.id))
+  }
+
+  const family = isFamilyMeal(dinerIds, members)
+  const dinerSummary = useMemo(() => {
+    if (dinerIds.length === 0) return '未指定（旧记录）'
+    if (family) return '全家一起吃'
+    const names = dinerIds.map((id) => (id === meId ? '我' : members.find((m) => m.id === id)?.name || '家人'))
+    if (names.length === 1) return names[0] === '我' ? '我自己吃的' : `${names[0]} 自己吃的`
+    return `${names.join('、')} 一起吃`
+  }, [dinerIds, family, members, meId])
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError('')
@@ -115,8 +190,12 @@ export function MealLogModal({
       setError('请至少填写吃了什么，或上传一张餐食照片')
       return
     }
+    // Only send diners when the picker is shown and has a value; for legacy logs left untouched
+    // this keeps them unspecified, and the server defaults new logs to the author.
+    const sendDiners = showDiners && dinerIds.length > 0 && (!initial || dinersTouched || initial.diner_ids.length > 0)
     setSaving(true)
     try {
+      if (!initial && showDiners) saveDinerPreference(spaceId, dinerIds, members)
       await onSave({
         log_date: logDate,
         meal_type: mealType,
@@ -125,6 +204,8 @@ export function MealLogModal({
         notes: notes.trim(),
         images,
         eaten_at: eatenAt.trim(),
+        eaten_at_source: eatenAt.trim() ? timeSource : '',
+        ...(sendDiners ? { diner_ids: dinerIds } : {}),
       })
       onClose()
     } catch (err) {
@@ -193,6 +274,52 @@ export function MealLogModal({
               })}
             </div>
           </div>
+
+          {/* Who ate: personal vs. shared family meal */}
+          {showDiners && (
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="text-sm font-semibold text-stone-800">谁吃的？</label>
+                <span className="text-[11px] text-stone-400 truncate">{dinerSummary}</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={pickFamily}
+                  aria-pressed={family}
+                  className={`h-8 pl-2 pr-3 rounded-full text-[13px] font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${
+                    family
+                      ? 'bg-brand-600 text-white shadow-xs'
+                      : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+                  }`}
+                >
+                  <Users className="w-4 h-4" />
+                  全家
+                </button>
+                <span className="w-px h-5 bg-stone-200 self-center mx-0.5" />
+                {members.map((m) => {
+                  const on = dinerIds.includes(m.id)
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => toggleDiner(m.id)}
+                      aria-pressed={on}
+                      className={`h-8 pl-1 pr-3 rounded-full text-[13px] font-medium inline-flex items-center gap-1.5 border transition cursor-pointer ${
+                        on
+                          ? 'bg-brand-50 border-brand-300 text-brand-800'
+                          : 'bg-white border-stone-200 text-stone-500 hover:border-stone-300'
+                      }`}
+                    >
+                      <MemberAvatar name={m.name} seed={m.id} size="sm" className={on ? '' : 'opacity-50'} />
+                      {m.id === meId ? '我' : m.name}
+                      {on && !family && <Check className="w-3 h-3" />}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
 
           {/* One-click fill from today's meal plan */}
           {!initial && plannedDishesForSlot.length > 0 && (
@@ -339,7 +466,10 @@ export function MealLogModal({
                 type="date"
                 required
                 value={logDate}
-                onChange={(e) => setLogDate(e.target.value)}
+                onChange={(e) => {
+                  setLogDate(e.target.value)
+                  setTimeSource('manual')
+                }}
                 className="w-full h-10 px-3 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:border-brand-500"
               />
             </div>
@@ -351,10 +481,19 @@ export function MealLogModal({
               <input
                 type="time"
                 value={eatenAt}
-                onChange={(e) => setEatenAt(e.target.value)}
+                onChange={(e) => {
+                  setEatenAt(e.target.value)
+                  setTimeSource('manual')
+                }}
                 className="w-full h-10 px-3 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:border-brand-500"
               />
             </div>
+            {timeSource === 'photo' && (
+              <p className="col-span-2 -mt-1.5 text-[11px] text-brand-700 inline-flex items-center gap-1">
+                <Camera className="w-3 h-3" />
+                已按照片拍摄时间填入，手动修改后不再自动更新
+              </p>
+            )}
           </div>
 
           <div>

@@ -3,11 +3,13 @@ import { CalendarDays, Clock, Edit3, Trash2, X } from 'lucide-react'
 import { MEAL_LABELS, type Dish, type MealLog } from '../types'
 import { formatMonthDayWeek, relativeDayLabel } from '../utils/date'
 import { MEAL_META } from '../utils/mealMeta'
-import { LogAttribution } from './MemberAvatar'
+import type { DinerMember } from '../utils/diners'
+import { DinerTag, LogAttribution } from './MemberAvatar'
 
 export function MealLogDetailSheet({
   log,
   dishById,
+  members,
   writable,
   onClose,
   onEdit,
@@ -17,6 +19,7 @@ export function MealLogDetailSheet({
 }: {
   log: MealLog
   dishById: Map<number, Dish>
+  members: DinerMember[]
   writable: boolean
   onClose: () => void
   onEdit: () => void
@@ -110,7 +113,12 @@ export function MealLogDetailSheet({
             </div>
           )}
 
-          <div className="rounded-2xl border border-stone-200/80 px-3.5 py-3">
+          <div className="rounded-2xl border border-stone-200/80 px-3.5 py-3 space-y-2.5">
+            {members.length > 1 && (log.diners || []).length > 0 && (
+              <div className="pb-2.5 border-b border-stone-100">
+                <DinerTag log={log} members={members} variant="detailed" />
+              </div>
+            )}
             <LogAttribution log={log} variant="detailed" />
           </div>
         </div>

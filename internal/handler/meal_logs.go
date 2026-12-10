@@ -79,6 +79,13 @@ func (s *Server) handleCreateMealLog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	dinerIDs, err := s.sanitizeDiners(spaceID, req.DinerIDs, nil)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "校验用餐成员失败")
+		return
+	}
+	req.DinerIDs = dinerIDs
+
 	created, err := s.store.CreateMealLog(currentUser(r).ID, spaceID, req)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "保存餐饮记录失败")
@@ -109,6 +116,27 @@ func (s *Server) handleUpdateMealLog(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(req.Title) == "" && len(req.Images) == 0 && strings.TrimSpace(req.Notes) == "" {
 		writeError(w, http.StatusBadRequest, "请填写吃了什么或上传餐食照片")
 		return
+	}
+
+	if req.DinerIDs != nil {
+		existing, err := s.store.GetMealLog(spaceID, id)
+		if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				writeError(w, http.StatusNotFound, "餐饮记录不存在")
+				return
+			}
+			writeError(w, http.StatusInternalServerError, "更新餐饮记录失败")
+			return
+		}
+		dinerIDs, err := s.sanitizeDiners(spaceID, req.DinerIDs, existing.DinerIDs)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "校验用餐成员失败")
+			return
+		}
+		if len(dinerIDs) == 0 {
+			dinerIDs = existing.DinerIDs
+		}
+		req.DinerIDs = dinerIDs
 	}
 
 	updated, err := s.store.UpdateMealLog(currentUser(r).ID, spaceID, id, req)
@@ -142,4 +170,33 @@ func (s *Server) handleDeleteMealLog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// sanitizeDiners keeps only diner ids that are current members of spaceID, or that were already
+// on the record (so editing an old log doesn't silently drop someone who has since left).
+// The result is never nil, so callers can tell "explicitly empty" from "not provided".
+func (s *Server) sanitizeDiners(spaceID int64, requested, previous []int64) ([]int64, error) {
+	out := make([]int64, 0, len(requested))
+	if len(requested) == 0 {
+		return out, nil
+	}
+	members, err := s.store.ListSpaceMembers(spaceID)
+	if err != nil {
+		return nil, err
+	}
+	allowed := make(map[int64]bool, len(members)+len(previous))
+	for _, m := range members {
+		allowed[m.UserID] = true
+	}
+	for _, id := range previous {
+		allowed[id] = true
+	}
+	seen := make(map[int64]bool, len(requested))
+	for _, id := range requested {
+		if allowed[id] && !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out, nil
 }

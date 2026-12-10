@@ -236,17 +236,37 @@ type MealLog struct {
 	UserID     int64  `json:"user_id"`
 	AuthorName string `json:"author_name,omitempty"`
 	// UpdatedBy is the user who last modified the log (0 when unknown, e.g. legacy rows).
-	UpdatedBy   int64     `json:"updated_by"`
-	UpdaterName string    `json:"updater_name,omitempty"`
-	LogDate     string    `json:"log_date"`  // YYYY-MM-DD
-	MealType    string    `json:"meal_type"` // breakfast | lunch | dinner | snack
-	Title       string    `json:"title"`
-	DishIDs     []int64   `json:"dish_ids"`
-	Notes       string    `json:"notes"`
-	Images      []string  `json:"images"`
-	EatenAt     string    `json:"eaten_at,omitempty"` // optional HH:MM
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	UpdatedBy   int64    `json:"updated_by"`
+	UpdaterName string   `json:"updater_name,omitempty"`
+	LogDate     string   `json:"log_date"`  // YYYY-MM-DD
+	MealType    string   `json:"meal_type"` // breakfast | lunch | dinner | snack
+	Title       string   `json:"title"`
+	DishIDs     []int64  `json:"dish_ids"`
+	Notes       string   `json:"notes"`
+	Images      []string `json:"images"`
+	EatenAt     string   `json:"eaten_at,omitempty"` // optional HH:MM
+	// EatenAtSource tells how EatenAt was set: auto (default "now"), photo (from EXIF) or
+	// manual (picked by a person). Clients must not overwrite manual times automatically.
+	EatenAtSource string `json:"eaten_at_source"`
+	// DinerIDs lists the space members who shared this meal. One id means a personal meal,
+	// several (or every member) means a shared family meal. Empty only for legacy rows.
+	DinerIDs  []int64        `json:"diner_ids"`
+	Diners    []MealLogDiner `json:"diners"`
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+}
+
+// Meal log eaten_at sources.
+const (
+	EatenAtSourceAuto   = "auto"
+	EatenAtSourcePhoto  = "photo"
+	EatenAtSourceManual = "manual"
+)
+
+// MealLogDiner is a resolved diner (user id + display name) attached to a meal log.
+type MealLogDiner struct {
+	UserID int64  `json:"user_id"`
+	Name   string `json:"name"`
 }
 
 // IngredientSuggestion helps autocomplete ingredient names and default units.
