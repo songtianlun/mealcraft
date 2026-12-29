@@ -10,6 +10,7 @@ import type {
   MailRecipientCandidate,
   MailRecipientMode,
   MealLog,
+  MealLogDishItem,
   MealLogInput,
   MealPlan,
   MealType,
@@ -439,6 +440,12 @@ export const api = {
     payload: MealLogInput
   ) =>
     request<{ log: MealLog }>(`/api/meal-logs/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  /** Replace a log's dishes: link library dishes and/or create new ones, all or nothing. */
+  setMealLogDishes: (id: number, payload: { items: MealLogDishItem[]; title: string; notes: string }) =>
+    request<{ log: MealLog; dishes: Dish[] }>(`/api/meal-logs/${id}/dishes`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),

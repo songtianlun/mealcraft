@@ -10,6 +10,9 @@ import (
 	"github.com/songtianlun/mealcraft/internal/model"
 )
 
+// ErrDishNotFound is returned when a meal log is linked to a dish that isn't in its space.
+var ErrDishNotFound = errors.New("dish not found")
+
 // mealLogSelect selects every meal log column plus the author's and last editor's display names.
 // Columns must match the Scan order in scanMealLogRow.
 const mealLogSelect = `SELECT ml.id, ml.space_id, ml.user_id,
@@ -212,6 +215,77 @@ func (s *Store) UpdateMealLog(editorID, spaceID, id int64, input model.MealLog) 
 		return model.MealLog{}, ErrNotFound
 	}
 	return s.GetMealLog(spaceID, id)
+}
+
+// SetMealLogDishes replaces the dishes linked to a meal log, creating library dishes for the
+// items that carry one, and updates the log's title and notes. Everything happens in one
+// transaction, so a failure never leaves orphan dishes behind. Returns the updated log and the
+// newly created dishes. ErrNotFound means the log is missing, ErrDishNotFound a linked dish.
+func (s *Store) SetMealLogDishes(editorID, spaceID, logID int64, input model.MealLogDishesInput) (model.MealLog, []model.Dish, error) {
+	fail := func(err error) (model.MealLog, []model.Dish, error) { return model.MealLog{}, nil, err }
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fail(err)
+	}
+	defer tx.Rollback()
+
+	var title, notes string
+	if err := tx.QueryRow(`SELECT title, notes FROM meal_logs WHERE id = ? AND space_id = ?`, logID, spaceID).Scan(&title, &notes); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return fail(ErrNotFound)
+		}
+		return fail(err)
+	}
+	if input.Title != nil {
+		title = strings.TrimSpace(*input.Title)
+	}
+	if input.Notes != nil {
+		notes = strings.TrimSpace(*input.Notes)
+	}
+
+	created := make([]model.Dish, 0)
+	dishIDs := make([]int64, 0, len(input.Items))
+	seen := make(map[int64]bool, len(input.Items))
+	for _, it := range input.Items {
+		id := it.DishID
+		if it.Dish != nil {
+			d, err := createDishTx(tx, editorID, spaceID, *it.Dish)
+			if err != nil {
+				return fail(err)
+			}
+			created = append(created, d)
+			id = d.ID
+		} else {
+			var exists int
+			if err := tx.QueryRow(`SELECT COUNT(*) FROM dishes WHERE id = ? AND space_id = ?`, id, spaceID).Scan(&exists); err != nil {
+				return fail(err)
+			}
+			if exists == 0 {
+				return fail(ErrDishNotFound)
+			}
+		}
+		if !seen[id] {
+			seen[id] = true
+			dishIDs = append(dishIDs, id)
+		}
+	}
+
+	dishIDsJSON, _ := json.Marshal(dishIDs)
+	if _, err := tx.Exec(
+		`UPDATE meal_logs SET dish_ids = ?, title = ?, notes = ?, updated_at = ?, updated_by = ? WHERE id = ? AND space_id = ?`,
+		string(dishIDsJSON), title, notes, time.Now().UTC(), editorID, logID, spaceID,
+	); err != nil {
+		return fail(err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fail(err)
+	}
+	log, err := s.GetMealLog(spaceID, logID)
+	if err != nil {
+		return fail(err)
+	}
+	return log, created, nil
 }
 
 // DeleteMealLog deletes a meal log inside spaceID.

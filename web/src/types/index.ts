@@ -199,6 +199,11 @@ export type MealLogInput = Omit<
   | 'diner_ids'
 > & { diner_ids?: number[] }
 
+/** One dish of a meal log: an existing library dish, or a new one to create. */
+export type MealLogDishItem =
+  | { dish_id: number }
+  | { dish: Omit<Dish, 'id' | 'user_id' | 'space_id' | 'created_at' | 'updated_at'> }
+
 export interface IngredientSuggestion {
   name: string
   kind: IngredientKind
