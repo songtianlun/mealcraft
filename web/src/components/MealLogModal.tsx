@@ -12,6 +12,7 @@ import {
 import { isFamilyMeal, loadDinerPreference, saveDinerPreference, type DinerMember } from '../utils/diners'
 import { compressAndUploadImage } from '../utils/imageUpload'
 import { readPhotoTakenAt, type PhotoTakenAt } from '../utils/photoTime'
+import { MAX_MEAL_PHOTOS, MealPhotoPicker } from './MealPhotoPicker'
 import { MemberAvatar } from './MemberAvatar'
 
 interface MealLogModalProps {
@@ -51,7 +52,6 @@ export function MealLogModal({
   onClose,
   onSave,
 }: MealLogModalProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const [logDate, setLogDate] = useState(initial?.log_date || defaultDate)
   const [mealType, setMealType] = useState<MealType>(initial?.meal_type || defaultMealType)
   const [eatenAt, setEatenAt] = useState(initial?.eaten_at || currentHHMM())
@@ -74,7 +74,10 @@ export function MealLogModal({
   const [notes, setNotes] = useState(initial?.notes || '')
   const [images, setImages] = useState<string[]>(initial?.images || [])
   const [dishSearch, setDishSearch] = useState('')
-  const [uploadingCount, setUploadingCount] = useState(0)
+  const [pendingPhotos, setPendingPhotos] = useState<string[]>([])
+  const uploading = pendingPhotos.length > 0
+  // Uploaded URL -> local object URL, so fresh photos keep showing without a re-download.
+  const localPreviews = useRef(new Map<string, string>())
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -109,33 +112,33 @@ export function MealLogModal({
     setDishIds(Array.from(new Set(ids)))
   }
 
-  async function handleFilesSelected(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files || [])
-    e.target.value = ''
-    if (files.length === 0) return
+  useEffect(() => {
+    const previews = localPreviews.current
+    return () => previews.forEach((src) => URL.revokeObjectURL(src))
+  }, [])
 
-    const remaining = Math.max(0, 6 - images.length)
-    if (remaining === 0) {
-      setError('单条餐饮记录最多附带 6 张照片')
-      return
-    }
-    const batch = files.slice(0, remaining)
-    setError('')
-    setUploadingCount((c) => c + batch.length)
+  async function handleAddPhotos(files: File[]) {
+    const remaining = MAX_MEAL_PHOTOS - images.length
+    const batch = files.slice(0, remaining).map((file) => ({ file, preview: URL.createObjectURL(file) }))
+    setError(files.length > remaining ? `单条餐饮记录最多附带 ${MAX_MEAL_PHOTOS} 张照片，多出的未添加` : '')
+    setPendingPhotos(batch.map((b) => b.preview))
+    let done = 0
     try {
-      const uploadedUrls: string[] = []
-      for (const file of batch) {
+      for (const { file, preview } of batch) {
         // Read EXIF from the original: compression re-encodes and strips it.
         const takenAt = await readPhotoTakenAt(file)
         const url = await compressAndUploadImage(file, 'logs')
         if (takenAt) photoTimes.current.set(url, takenAt)
-        uploadedUrls.push(url)
+        localPreviews.current.set(url, preview)
+        done++
+        // Commit one by one so a later failure doesn't drop photos already uploaded.
+        setImages((prev) => [...prev, url])
+        setPendingPhotos((prev) => prev.filter((p) => p !== preview))
       }
-      setImages((prev) => [...prev, ...uploadedUrls].slice(0, 6))
     } catch (err) {
       setError(err instanceof Error ? err.message : '照片上传失败')
-    } finally {
-      setUploadingCount((c) => Math.max(0, c - batch.length))
+      batch.slice(done).forEach((b) => URL.revokeObjectURL(b.preview))
+      setPendingPhotos([])
     }
   }
 
@@ -237,7 +240,7 @@ export function MealLogModal({
                 <h2 className="text-base font-bold text-stone-900">
                   {initial ? '编辑餐饮记录' : '记录这一餐'}
                 </h2>
-                <p className="text-[11px] text-stone-500">随手记下吃了什么，支持附带餐食实拍图</p>
+                <p className="text-[11px] text-stone-500">{uploadEnabled ? '拍张照就能保存，其余都可以不填' : '随手记下吃了什么'}</p>
               </div>
             </div>
             <button
@@ -252,6 +255,16 @@ export function MealLogModal({
 
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {/* Photos lead: most meals are logged with just a picture */}
+          <MealPhotoPicker
+            images={images}
+            pending={pendingPhotos}
+            previewFor={(url) => localPreviews.current.get(url) || url}
+            uploadEnabled={uploadEnabled}
+            onAddFiles={(files) => void handleAddPhotos(files)}
+            onRemove={removeImage}
+          />
+
           {/* Meal Type Selector */}
           <div>
             <div className="grid grid-cols-4 gap-2">
@@ -321,34 +334,15 @@ export function MealLogModal({
             </div>
           )}
 
-          {/* One-click fill from today's meal plan */}
-          {!initial && plannedDishesForSlot.length > 0 && (
-            <button
-              type="button"
-              onClick={applyPlannedDishes}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-brand-50/90 hover:bg-brand-100/80 border border-brand-200/90 text-left flex items-center justify-between gap-2 transition cursor-pointer"
-            >
-              <div className="min-w-0">
-                <div className="text-[11px] font-semibold text-brand-800 flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5 text-brand-600" />
-                  按今日菜谱一键填入
-                </div>
-                <div className="text-xs text-brand-950 truncate mt-0.5">
-                  {plannedDishesForSlot.map((d) => d.name).join('、')}
-                </div>
-              </div>
-              <span className="text-xs font-semibold text-brand-700 shrink-0">填入</span>
-            </button>
-          )}
-
           {/* What did you eat */}
           <div>
             <label className="block text-sm font-semibold text-stone-800 mb-1.5">
               吃了什么？
+              {uploadEnabled && <span className="ml-1.5 text-xs font-normal text-stone-400">有照片可不填</span>}
             </label>
             <input
               type="text"
-              autoFocus
+              autoFocus={!uploadEnabled} // the keyboard would cover the photo area
               placeholder={`例如：${
                 mealType === 'breakfast'
                   ? '豆浆油条、水煮蛋'
@@ -362,100 +356,6 @@ export function MealLogModal({
               onChange={(e) => setTitle(e.target.value)}
               className="w-full h-11 px-3.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500"
             />
-          </div>
-
-          {/* Quick-pick from Space Dish Library */}
-          {dishes.length > 0 && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-stone-500">从菜品库快选（点击追加）</span>
-                {dishes.length > 8 && (
-                  <input
-                    type="text"
-                    placeholder="筛选菜名..."
-                    value={dishSearch}
-                    onChange={(e) => setDishSearch(e.target.value)}
-                    className="w-28 h-7 px-2 text-xs rounded-lg border border-stone-200 bg-stone-50 focus:bg-white focus:outline-none focus:border-brand-400"
-                  />
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-0.5">
-                {filteredDishes.map((d) => {
-                  const picked = dishIds.includes(d.id)
-                  return (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => togglePickDish(d)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
-                        picked
-                          ? 'bg-brand-600 text-white shadow-2xs'
-                          : 'bg-stone-100 text-stone-700 hover:bg-brand-50 hover:text-brand-800'
-                      }`}
-                    >
-                      {picked ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3 opacity-60" />}
-                      {d.name}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Photo Attachments */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-sm font-medium text-stone-700">
-                餐食照片（{images.length}/6）
-              </label>
-              {!uploadEnabled && (
-                <span className="text-[11px] text-stone-400">
-                  在系统管理开启 S3 附件上传后可附带图片
-                </span>
-              )}
-            </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              multiple
-              onChange={(e) => void handleFilesSelected(e)}
-              className="hidden"
-            />
-            {(uploadEnabled || images.length > 0) && (
-              <div className="grid grid-cols-3 gap-2">
-                {images.map((url) => (
-                  <div
-                    key={url}
-                    className="relative aspect-square rounded-xl overflow-hidden border border-stone-200 bg-stone-100 group"
-                  >
-                    <img src={url} alt="餐食照片" className="w-full h-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => removeImage(url)}
-                      title="移除照片"
-                      className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-stone-900/70 hover:bg-red-600 text-white flex items-center justify-center cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-
-                {uploadEnabled && images.length < 6 && (
-                  <button
-                    type="button"
-                    disabled={uploadingCount > 0}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="aspect-square rounded-xl border border-dashed border-stone-300 hover:border-brand-400 bg-stone-50/80 hover:bg-brand-50/50 flex flex-col items-center justify-center gap-1 text-stone-500 hover:text-brand-700 transition cursor-pointer"
-                  >
-                    <Camera className="w-5 h-5" />
-                    <span className="text-[11px] font-medium">
-                      {uploadingCount > 0 ? '上传中...' : '添加照片'}
-                    </span>
-                  </button>
-                )}
-              </div>
-            )}
           </div>
 
           {/* Date, Time & Notes */}
@@ -509,12 +409,71 @@ export function MealLogModal({
             />
           </div>
 
-          {error && (
-            <div className="px-3.5 py-2 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
-              {error}
+          {/* One-click fill from today's meal plan */}
+          {!initial && plannedDishesForSlot.length > 0 && (
+            <button
+              type="button"
+              onClick={applyPlannedDishes}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-brand-50/90 hover:bg-brand-100/80 border border-brand-200/90 text-left flex items-center justify-between gap-2 transition cursor-pointer"
+            >
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold text-brand-800 flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-brand-600" />
+                  按今日菜谱一键填入
+                </div>
+                <div className="text-xs text-brand-950 truncate mt-0.5">
+                  {plannedDishesForSlot.map((d) => d.name).join('、')}
+                </div>
+              </div>
+              <span className="text-xs font-semibold text-brand-700 shrink-0">填入</span>
+            </button>
+          )}
+
+          {/* Quick-pick from Space Dish Library */}
+          {dishes.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-stone-500">从菜品库快选（点击追加）</span>
+                {dishes.length > 8 && (
+                  <input
+                    type="text"
+                    placeholder="筛选菜名..."
+                    value={dishSearch}
+                    onChange={(e) => setDishSearch(e.target.value)}
+                    className="w-28 h-7 px-2 text-xs rounded-lg border border-stone-200 bg-stone-50 focus:bg-white focus:outline-none focus:border-brand-400"
+                  />
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {filteredDishes.map((d) => {
+                  const picked = dishIds.includes(d.id)
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => togglePickDish(d)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+                        picked
+                          ? 'bg-brand-600 text-white shadow-2xs'
+                          : 'bg-stone-100 text-stone-700 hover:bg-brand-50 hover:text-brand-800'
+                      }`}
+                    >
+                      {picked ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3 opacity-60" />}
+                      {d.name}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           )}
         </div>
+
+        {/* Outside the scroll area so photo errors at the top and save errors are always visible */}
+        {error && (
+          <div className="mx-5 mb-3 shrink-0 px-3.5 py-2 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+            {error}
+          </div>
+        )}
 
         {/* Fixed Footer */}
         <div className="px-5 pt-3 pb-[calc(0.85rem+env(safe-area-inset-bottom))] sm:py-3.5 border-t border-stone-100 bg-white shrink-0 grid grid-cols-3 sm:flex sm:justify-end gap-2">
@@ -527,10 +486,10 @@ export function MealLogModal({
           </button>
           <button
             type="submit"
-            disabled={saving || uploadingCount > 0}
+            disabled={saving || uploading}
             className="col-span-2 h-11 sm:h-10 px-6 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-xs disabled:opacity-50 cursor-pointer"
           >
-            {saving ? '保存中...' : uploadingCount > 0 ? '照片上传中...' : '保存记录'}
+            {saving ? '保存中...' : uploading ? '照片上传中...' : '保存记录'}
           </button>
         </div>
       </form>
