@@ -2,8 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, Check, Clock, Plus, Sparkles, Users, Utensils, X } from 'lucide-react'
 import {
   ALL_MEALS,
+  DISH_SOURCE_LABELS,
   MEAL_LABELS,
+  isTakeout,
   type Dish,
+  type DishSource,
   type EatenAtSource,
   type MealLog,
   type MealLogInput,
@@ -74,6 +77,7 @@ export function MealLogModal({
   const [notes, setNotes] = useState(initial?.notes || '')
   const [images, setImages] = useState<string[]>(initial?.images || [])
   const [dishSearch, setDishSearch] = useState('')
+  const [sourceFilter, setSourceFilter] = useState<'all' | DishSource>('all')
   const [pendingPhotos, setPendingPhotos] = useState<string[]>([])
   const uploading = pendingPhotos.length > 0
   // Uploaded URL -> local object URL, so fresh photos keep showing without a re-download.
@@ -83,11 +87,12 @@ export function MealLogModal({
 
   const filteredDishes = useMemo(() => {
     const q = dishSearch.trim().toLowerCase()
-    const list = q
-      ? dishes.filter((d) => d.name.toLowerCase().includes(q) || d.category.toLowerCase().includes(q))
-      : dishes
-    return list.slice(0, 24)
-  }, [dishes, dishSearch])
+    return dishes
+      .filter((d) => sourceFilter === 'all' || isTakeout(d) === (sourceFilter === 'takeout'))
+      .filter((d) => !q || [d.name, d.category, d.shop].some((t) => t.toLowerCase().includes(q)))
+      .slice(0, 24)
+  }, [dishes, dishSearch, sourceFilter])
+  const mixedSources = dishes.some(isTakeout) && !dishes.every(isTakeout)
 
   function togglePickDish(dish: Dish) {
     const exists = dishIds.includes(dish.id)
@@ -444,6 +449,23 @@ export function MealLogModal({
                   />
                 )}
               </div>
+              {mixedSources && (
+                <div className="inline-flex gap-1 p-0.5 rounded-xl bg-stone-100">
+                  {(['all', 'homemade', 'takeout'] as const).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setSourceFilter(s)}
+                      aria-pressed={sourceFilter === s}
+                      className={`h-7 px-3 rounded-lg text-xs font-medium transition cursor-pointer ${
+                        sourceFilter === s ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-500 hover:text-stone-800'
+                      }`}
+                    >
+                      {s === 'all' ? '全部' : DISH_SOURCE_LABELS[s]}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="flex flex-wrap gap-1.5">
                 {filteredDishes.map((d) => {
                   const picked = dishIds.includes(d.id)
@@ -460,6 +482,9 @@ export function MealLogModal({
                     >
                       {picked ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3 opacity-60" />}
                       {d.name}
+                      {isTakeout(d) && (
+                        <span className={picked ? 'text-white/75' : 'text-violet-700'}>外卖</span>
+                      )}
                     </button>
                   )
                 })}

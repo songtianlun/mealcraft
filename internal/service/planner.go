@@ -54,6 +54,18 @@ func NormalizeSlots(raw []model.SlotConfig) []model.SlotConfig {
 	return out
 }
 
+// HomemadeDishes drops takeout dishes. Automatic planning only suggests meals to cook;
+// takeout is added to a plan by hand.
+func HomemadeDishes(dishes []model.Dish) []model.Dish {
+	out := make([]model.Dish, 0, len(dishes))
+	for _, d := range dishes {
+		if d.Source != model.DishSourceTakeout {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
 // GeneratePlanItems automatically fills each requested day×meal slot with dishes from the user's catalog.
 // It prefers dishes tagged for that meal type, minimizes repeats across the week, and balances categories within a meal.
 func GeneratePlanItems(dishes []model.Dish, slots []model.SlotConfig, rng *rand.Rand) []model.PlanItem {
@@ -103,6 +115,8 @@ func GeneratePlanItems(dishes []model.Dish, slots []model.SlotConfig, rng *rand.
 				DishID:    chosen.ID,
 				DishName:  chosen.Name,
 				Category:  chosen.Category,
+				Source:    chosen.Source,
+				Shop:      chosen.Shop,
 				Servings:  1,
 				Position:  pos,
 			})

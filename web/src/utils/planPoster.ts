@@ -3,6 +3,7 @@ import {
   DAY_LABELS,
   MEAL_LABELS,
   formatQty,
+  isTakeout,
   type GroceryItem,
   type MealPlan,
   type MealType,
@@ -204,7 +205,7 @@ function layoutDishPills(
 
   for (const item of items) {
     const suffix = item.servings !== 1 ? ` ×${item.servings}` : ''
-    const label = `${item.dish_name}${suffix}`
+    const label = `${item.dish_name}${isTakeout(item) ? '（外卖）' : ''}${suffix}`
     const textW = ctx.measureText(label).width
     const w = Math.min(maxWidth, Math.ceil(textW + 34)) // dot + padding
     if (curX > 0 && curX + w > maxWidth) {

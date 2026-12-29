@@ -36,6 +36,12 @@ const (
 	KindSeasoning  = "seasoning"
 )
 
+// Dish sources. The source is independent from the category: a takeout dish still is 荤菜, 主食...
+const (
+	DishSourceHomemade = "homemade"
+	DishSourceTakeout  = "takeout"
+)
+
 // Meal types.
 const (
 	MealBreakfast = "breakfast"
@@ -222,6 +228,8 @@ type Dish struct {
 	Name        string           `json:"name"`
 	Category    string           `json:"category"`   // 荤菜, 素菜, 半荤半素, 汤羹, 主食, 凉菜, 早餐, 其他
 	MealTypes   []string         `json:"meal_types"` // breakfast, lunch, dinner, snack
+	Source      string           `json:"source"`     // homemade | takeout
+	Shop        string           `json:"shop"`       // takeout only: restaurant name
 	Notes       string           `json:"notes"`
 	ImageURL    string           `json:"image_url,omitempty"`
 	Ingredients []DishIngredient `json:"ingredients"`
@@ -310,9 +318,19 @@ type PlanItem struct {
 	DishID      int64            `json:"dish_id"`
 	DishName    string           `json:"dish_name"`
 	Category    string           `json:"category"`
+	Source      string           `json:"source"`         // homemade | takeout
+	Shop        string           `json:"shop,omitempty"` // takeout only
 	Servings    float64          `json:"servings"`
 	Position    int              `json:"position"`
 	Ingredients []DishIngredient `json:"ingredients,omitempty"`
+}
+
+// Label is the dish name for plain-text and email output, marking takeout dishes.
+func (it PlanItem) Label() string {
+	if it.Source == DishSourceTakeout {
+		return it.DishName + "（外卖）"
+	}
+	return it.DishName
 }
 
 // GrocerySource tracks which dish/slot contributed to a grocery item.

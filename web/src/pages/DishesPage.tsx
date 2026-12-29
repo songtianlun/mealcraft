@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Edit3, Plus, Search, Sparkles, Trash2, UtensilsCrossed, X } from 'lucide-react'
+import { ChefHat, Edit3, Plus, Search, ShoppingBag, Sparkles, Trash2, UtensilsCrossed, X } from 'lucide-react'
 import { api } from '../api/client'
 import { DishModal } from '../components/DishModal'
+import { TakeoutTag } from '../components/DishSource'
 import { Callout, EmptyState, Fab, LoadingBlock, PageHeader } from '../components/ui'
 import {
   DISH_CATEGORIES,
+  DISH_SOURCE_LABELS,
   MEAL_LABELS,
   canEditSpace,
   formatQty,
+  isTakeout,
   type Dish,
+  type DishSource,
   type IngredientOption,
   type Space,
   type UnitOption,
@@ -51,6 +55,7 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
   const [seeding, setSeeding] = useState(false)
   const [showSeedConfirm, setShowSeedConfirm] = useState(false)
   const [query, setQuery] = useState('')
+  const [source, setSource] = useState<'all' | DishSource>('all')
   const [category, setCategory] = useState('全部')
   const [editing, setEditing] = useState<Dish | null>(null)
   const [showModal, setShowModal] = useState(false)
@@ -88,15 +93,21 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
     void load()
   }, [currentSpace?.id])
 
+  const takeoutCount = useMemo(() => dishes.filter(isTakeout).length, [dishes])
+  const inSource = useMemo(
+    () => (source === 'all' ? dishes : dishes.filter((d) => isTakeout(d) === (source === 'takeout'))),
+    [dishes, source]
+  )
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return dishes.filter((d) => {
+    return inSource.filter((d) => {
       if (category !== '全部' && d.category !== category) return false
       if (!q) return true
-      if (d.name.toLowerCase().includes(q)) return true
+      if (d.name.toLowerCase().includes(q) || d.shop.toLowerCase().includes(q)) return true
       return d.ingredients.some((i) => i.name.toLowerCase().includes(q))
     })
-  }, [dishes, query, category])
+  }, [inSource, query, category])
 
   async function handleSave(
     payload: Omit<Dish, 'id' | 'user_id' | 'space_id' | 'created_at' | 'updated_at'>
@@ -134,9 +145,9 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
 
   const categoryCounts = useMemo(() => {
     const m: Record<string, number> = {}
-    for (const d of dishes) m[d.category] = (m[d.category] || 0) + 1
+    for (const d of inSource) m[d.category] = (m[d.category] || 0) + 1
     return m
-  }, [dishes])
+  }, [inSource])
 
   function openCreate() {
     setEditing(null)
@@ -147,7 +158,7 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
     <div className="space-y-5 md:space-y-6">
       <PageHeader
         title="菜品库"
-        subtitle="录入常做的菜和食材用量，规划菜谱时自动调用"
+        subtitle="录入常做的菜和常点的外卖，自动配菜只用自己做的"
         badge={
           dishes.length > 0 && (
             <span className="chip bg-stone-200/70 text-stone-600 tabular-nums">{dishes.length}</span>
@@ -190,7 +201,7 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
           <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
-            placeholder="搜索菜名或食材，如：番茄、排骨"
+            placeholder="搜索菜名、食材或店铺"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="field h-11 pl-10 pr-10 shadow-[var(--shadow-card)]"
@@ -206,9 +217,33 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
             </button>
           )}
         </div>
+        <div className="grid grid-cols-3 sm:inline-grid gap-1 p-1 rounded-2xl bg-stone-200/60">
+          {(
+            [
+              ['all', '全部', dishes.length],
+              ['homemade', DISH_SOURCE_LABELS.homemade, dishes.length - takeoutCount],
+              ['takeout', DISH_SOURCE_LABELS.takeout, takeoutCount],
+            ] as const
+          ).map(([key, label, count]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setSource(key)}
+              aria-pressed={source === key}
+              className={`h-9 sm:px-6 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                source === key ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-500 hover:text-stone-800'
+              }`}
+            >
+              {key === 'homemade' && <ChefHat className="w-4 h-4" />}
+              {key === 'takeout' && <ShoppingBag className="w-4 h-4" />}
+              {label}
+              <span className="tabular-nums text-[11px] font-medium text-stone-400">{count}</span>
+            </button>
+          ))}
+        </div>
         <div className="flex flex-nowrap gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
           {['全部', ...DISH_CATEGORIES].map((cat) => {
-            const count = cat === '全部' ? dishes.length : categoryCounts[cat] || 0
+            const count = cat === '全部' ? inSource.length : categoryCounts[cat] || 0
             const active = category === cat
             return (
               <button
@@ -241,12 +276,20 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={<UtensilsCrossed className="w-7 h-7" />}
-          title={dishes.length === 0 ? '还没有录入任何菜品' : '没有匹配的菜品'}
+          title={
+            dishes.length === 0
+              ? '还没有录入任何菜品'
+              : source === 'takeout' && takeoutCount === 0
+              ? '还没有录入外卖'
+              : '没有匹配的菜品'
+          }
           description={
             dishes.length === 0
               ? writable
                 ? '录入你的拿手菜，或一键导入 10 道经典家常菜快速体验。'
                 : '空间成员录入菜品后将在这里显示。'
+              : source === 'takeout' && takeoutCount === 0
+              ? '把常点的外卖存进来，记录餐饮和安排菜谱时可以直接选用。'
               : '试试清空搜索词或切换其他分类。'
           }
           action={
@@ -305,6 +348,7 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
                       {dish.name}
                     </h3>
                     <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                      {isTakeout(dish) && <TakeoutTag shop={dish.shop} />}
                       <span className="chip bg-stone-100 text-stone-600">
                         <i className={`w-1.5 h-1.5 rounded-full ${CATEGORY_DOT[dish.category] || 'bg-stone-400'}`} />
                         {dish.category}
@@ -435,6 +479,7 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
       {showModal && writable && (
         <DishModal
           initial={editing}
+          defaultSource={source === 'takeout' ? 'takeout' : 'homemade'}
           ingredients={ingredients}
           units={units}
           uploadEnabled={uploadEnabled}

@@ -209,11 +209,11 @@ func BuildPlanShareEmail(plan model.MealPlan, opts PlanEmailOptions) Message {
 			var dishNames []string
 			var pillsHTML strings.Builder
 			for _, it := range slotItems {
-				dishNames = append(dishNames, it.DishName)
+				dishNames = append(dishNames, it.Label())
 				dotColor := categoryDotColor(it.Category)
 				pillsHTML.WriteString(fmt.Sprintf(
 					`<span style="display:inline-block;margin:2px 6px 2px 0;padding:4px 10px;border-radius:8px;background:#faf8f5;border:1px solid #e7e5e4;font-size:13px;color:#1c1917;font-weight:500;"><span style="display:inline-block;width:7px;height:7px;border-radius:50%%;background:%s;margin-right:6px;vertical-align:middle;"></span>%s</span>`,
-					dotColor, html.EscapeString(it.DishName),
+					dotColor, html.EscapeString(it.Label()),
 				))
 			}
 			mealTextLines = append(mealTextLines, fmt.Sprintf("  %s：%s", mLabel, strings.Join(dishNames, "、")))

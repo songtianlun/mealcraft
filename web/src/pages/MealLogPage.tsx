@@ -12,6 +12,7 @@ import {
   ALL_MEALS,
   MEAL_LABELS,
   canEditSpace,
+  isTakeout,
   type Dish,
   type MealLog,
   type MealLogInput,
@@ -547,6 +548,7 @@ function MealDayView({
                                   return (
                                     <span key={id} className="chip bg-stone-100 text-stone-600">
                                       {d.name}
+                                      {isTakeout(d) && <span className="text-violet-700">外卖</span>}
                                     </span>
                                   )
                                 })}

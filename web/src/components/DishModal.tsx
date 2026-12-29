@@ -1,12 +1,14 @@
 import { useMemo, useRef, useState } from 'react'
-import { Camera, Check, Plus, Sparkles, Trash2, X } from 'lucide-react'
+import { Camera, Check, ChefHat, Plus, ShoppingBag, Sparkles, Trash2, X } from 'lucide-react'
 import {
   ALL_MEALS,
   COMMON_UNITS,
   DISH_CATEGORIES,
+  DISH_SOURCE_LABELS,
   MEAL_LABELS,
   type Dish,
   type DishIngredient,
+  type DishSource,
   type IngredientKind,
   type IngredientOption,
   type MealType,
@@ -19,6 +21,8 @@ const ADD_CUSTOM_UNIT_VALUE = '__add_custom_unit__'
 
 interface DishModalProps {
   initial?: Dish | null
+  /** Preselected source when creating. */
+  defaultSource?: DishSource
   ingredients: IngredientOption[]
   units: UnitOption[]
   uploadEnabled?: boolean
@@ -41,6 +45,7 @@ interface IngredientRow {
 
 export function DishModal({
   initial,
+  defaultSource = 'homemade',
   ingredients,
   units,
   uploadEnabled = false,
@@ -62,6 +67,9 @@ export function DishModal({
   }, [ingredients])
 
   const [name, setName] = useState(initial?.name ?? '')
+  const [source, setSource] = useState<DishSource>(initial?.source ?? defaultSource)
+  const [shop, setShop] = useState(initial?.shop ?? '')
+  const takeout = source === 'takeout'
   const [category, setCategory] = useState(initial?.category ?? '半荤半素')
   const [mealTypes, setMealTypes] = useState<MealType[]>(
     initial?.meal_types?.length ? initial.meal_types : ['lunch', 'dinner']
@@ -331,9 +339,11 @@ export function DishModal({
         name: name.trim(),
         category,
         meal_types: mealTypes,
+        source,
+        shop: takeout ? shop.trim() : '',
         notes: notes.trim(),
         image_url: imageUrl.trim(),
-        ingredients: merged,
+        ingredients: takeout ? [] : merged,
       })
       onClose()
     } catch (err) {
@@ -354,7 +364,7 @@ export function DishModal({
           <div className="w-10 h-1 rounded-full bg-stone-300 mx-auto mb-3 sm:hidden" />
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-stone-900">
-              {initial ? '编辑菜品' : '录入拿手菜'}
+              {initial ? '编辑菜品' : takeout ? '录入外卖' : '录入拿手菜'}
             </h2>
             <button
               type="button"
@@ -368,6 +378,43 @@ export function DishModal({
 
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+          {/* Source: takeout has no recipe, so the ingredient section below disappears */}
+          <div>
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-stone-100">
+              {(['homemade', 'takeout'] as const).map((s) => {
+                const Icon = s === 'takeout' ? ShoppingBag : ChefHat
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setSource(s)}
+                    aria-pressed={source === s}
+                    className={`h-10 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                      source !== s
+                        ? 'text-stone-500 hover:text-stone-800'
+                        : s === 'takeout'
+                        ? 'bg-white text-violet-700 shadow-xs'
+                        : 'bg-white text-brand-700 shadow-xs'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    {DISH_SOURCE_LABELS[s]}
+                  </button>
+                )
+              })}
+            </div>
+            {takeout && (
+              <p className="text-xs text-stone-500 mt-2">
+                外卖不需要食材，不会进入采买清单，也不参与自动配菜，可在菜谱里手动选用。
+              </p>
+            )}
+            {takeout && !!initial?.ingredients.length && (
+              <p className="text-xs text-red-600 mt-1">
+                保存后会清除这道菜已有的 {initial.ingredients.length} 项食材与调料。
+              </p>
+            )}
+          </div>
+
           {/* Dish Photo (shown when S3 attachment upload is enabled or dish already has a photo) */}
           {(uploadEnabled || imageUrl) && (
             <div>
@@ -428,7 +475,7 @@ export function DishModal({
               <input
                 type="text"
                 required
-                placeholder="例如：西红柿炒鸡蛋"
+                placeholder={takeout ? '例如：黄焖鸡米饭' : '例如：西红柿炒鸡蛋'}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full h-11 sm:h-10 px-3.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500"
@@ -449,6 +496,22 @@ export function DishModal({
               </select>
             </div>
           </div>
+
+          {takeout && (
+            <div>
+              <label htmlFor="dish-shop" className="block text-sm font-medium text-stone-700 mb-1">
+                店铺（可选）
+              </label>
+              <input
+                id="dish-shop"
+                type="text"
+                placeholder="例如：杨铭宇黄焖鸡"
+                value={shop}
+                onChange={(e) => setShop(e.target.value)}
+                className="w-full h-11 sm:h-10 px-3.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500"
+              />
+            </div>
+          )}
 
           <div>
             <label className="block text-sm font-medium text-stone-700 mb-2">适用餐次</label>
@@ -473,7 +536,8 @@ export function DishModal({
             </div>
           </div>
 
-          <div>
+          {/* Hidden rather than unmounted: toggling back keeps what was typed */}
+          <div className={takeout ? 'hidden' : undefined}>
             <div className="flex items-center justify-between mb-1.5">
               <div>
                 <label className="text-sm font-medium text-stone-700">所需食材与调料</label>
@@ -713,10 +777,10 @@ export function DishModal({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-stone-700 mb-1">做法要点 / 备注（可选）</label>
+            <label className="block text-sm font-medium text-stone-700 mb-1">{takeout ? '口味 / 备注（可选）' : '做法要点 / 备注（可选）'}</label>
             <textarea
               rows={2}
-              placeholder="记录火候、配菜小贴士..."
+              placeholder={takeout ? '比如：微辣、少油、不要香菜...' : '记录火候、配菜小贴士...'}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500"

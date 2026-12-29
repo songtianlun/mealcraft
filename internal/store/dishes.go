@@ -14,7 +14,7 @@ import (
 // ListDishes returns all dishes belonging to a space with their ingredients loaded.
 func (s *Store) ListDishes(spaceID int64) ([]model.Dish, error) {
 	rows, err := s.db.Query(
-		`SELECT id, user_id, space_id, name, category, meal_types, notes, image_url, created_at, updated_at
+		`SELECT id, user_id, space_id, name, category, meal_types, source, shop, notes, image_url, created_at, updated_at
 		 FROM dishes WHERE space_id = ? ORDER BY updated_at DESC, id DESC`,
 		spaceID,
 	)
@@ -28,7 +28,7 @@ func (s *Store) ListDishes(spaceID int64) ([]model.Dish, error) {
 	for rows.Next() {
 		var d model.Dish
 		var mealTypesJSON string
-		if err := rows.Scan(&d.ID, &d.UserID, &d.SpaceID, &d.Name, &d.Category, &mealTypesJSON, &d.Notes, &d.ImageURL, &d.CreatedAt, &d.UpdatedAt); err != nil {
+		if err := rows.Scan(&d.ID, &d.UserID, &d.SpaceID, &d.Name, &d.Category, &mealTypesJSON, &d.Source, &d.Shop, &d.Notes, &d.ImageURL, &d.CreatedAt, &d.UpdatedAt); err != nil {
 			return nil, err
 		}
 		d.MealTypes = parseMealTypes(mealTypesJSON)
@@ -73,10 +73,10 @@ func (s *Store) GetDish(spaceID, dishID int64) (model.Dish, error) {
 	var d model.Dish
 	var mealTypesJSON string
 	err := s.db.QueryRow(
-		`SELECT id, user_id, space_id, name, category, meal_types, notes, image_url, created_at, updated_at
+		`SELECT id, user_id, space_id, name, category, meal_types, source, shop, notes, image_url, created_at, updated_at
 		 FROM dishes WHERE id = ? AND space_id = ?`,
 		dishID, spaceID,
-	).Scan(&d.ID, &d.UserID, &d.SpaceID, &d.Name, &d.Category, &mealTypesJSON, &d.Notes, &d.ImageURL, &d.CreatedAt, &d.UpdatedAt)
+	).Scan(&d.ID, &d.UserID, &d.SpaceID, &d.Name, &d.Category, &mealTypesJSON, &d.Source, &d.Shop, &d.Notes, &d.ImageURL, &d.CreatedAt, &d.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return d, ErrNotFound
@@ -123,8 +123,8 @@ func (s *Store) CreateDish(userID, spaceID int64, input model.Dish) (model.Dish,
 	defer tx.Rollback()
 
 	res, err := tx.Exec(
-		`INSERT INTO dishes (user_id, space_id, name, category, meal_types, notes, image_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		d.UserID, d.SpaceID, d.Name, d.Category, string(mealTypesJSON), d.Notes, d.ImageURL, d.CreatedAt, d.UpdatedAt,
+		`INSERT INTO dishes (user_id, space_id, name, category, meal_types, source, shop, notes, image_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		d.UserID, d.SpaceID, d.Name, d.Category, string(mealTypesJSON), d.Source, d.Shop, d.Notes, d.ImageURL, d.CreatedAt, d.UpdatedAt,
 	)
 	if err != nil {
 		return model.Dish{}, err
@@ -148,14 +148,8 @@ func (s *Store) CreateDish(userID, spaceID int64, input model.Dish) (model.Dish,
 }
 
 // UpdateDish replaces a dish's metadata and ingredient rows atomically within a space.
+// An empty source keeps the stored source and shop, so clients unaware of takeout dishes don't reset them.
 func (s *Store) UpdateDish(spaceID, dishID int64, input model.Dish) (model.Dish, error) {
-	d := normalizeDish(input)
-	d.ID = dishID
-	d.SpaceID = spaceID
-	d.UpdatedAt = time.Now().UTC()
-
-	mealTypesJSON, _ := json.Marshal(d.MealTypes)
-
 	tx, err := s.db.Begin()
 	if err != nil {
 		return model.Dish{}, err
@@ -164,18 +158,27 @@ func (s *Store) UpdateDish(spaceID, dishID int64, input model.Dish) (model.Dish,
 
 	var ownerUserID int64
 	var createdAt time.Time
-	if err := tx.QueryRow(`SELECT user_id, created_at FROM dishes WHERE id = ? AND space_id = ?`, dishID, spaceID).Scan(&ownerUserID, &createdAt); err != nil {
+	var source, shop string
+	if err := tx.QueryRow(`SELECT user_id, created_at, source, shop FROM dishes WHERE id = ? AND space_id = ?`, dishID, spaceID).Scan(&ownerUserID, &createdAt, &source, &shop); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return model.Dish{}, ErrNotFound
 		}
 		return model.Dish{}, err
 	}
+	if input.Source == "" {
+		input.Source, input.Shop = source, shop
+	}
+	d := normalizeDish(input)
+	d.ID = dishID
+	d.SpaceID = spaceID
+	d.UpdatedAt = time.Now().UTC()
+	mealTypesJSON, _ := json.Marshal(d.MealTypes)
 	d.UserID = ownerUserID
 	d.CreatedAt = createdAt
 
 	if _, err := tx.Exec(
-		`UPDATE dishes SET name = ?, category = ?, meal_types = ?, notes = ?, image_url = ?, updated_at = ? WHERE id = ? AND space_id = ?`,
-		d.Name, d.Category, string(mealTypesJSON), d.Notes, d.ImageURL, d.UpdatedAt, dishID, spaceID,
+		`UPDATE dishes SET name = ?, category = ?, meal_types = ?, source = ?, shop = ?, notes = ?, image_url = ?, updated_at = ? WHERE id = ? AND space_id = ?`,
+		d.Name, d.Category, string(mealTypesJSON), d.Source, d.Shop, d.Notes, d.ImageURL, d.UpdatedAt, dishID, spaceID,
 	); err != nil {
 		return model.Dish{}, err
 	}
@@ -403,6 +406,14 @@ func normalizeDish(d model.Dish) model.Dish {
 	d.Category = strings.TrimSpace(d.Category)
 	if d.Category == "" {
 		d.Category = "其他"
+	}
+	d.Shop = strings.TrimSpace(d.Shop)
+	if d.Source == model.DishSourceTakeout {
+		// Nothing to buy or cook, so takeout never contributes to the grocery list.
+		d.Ingredients = nil
+	} else {
+		d.Source = model.DishSourceHomemade
+		d.Shop = ""
 	}
 	d.Notes = strings.TrimSpace(d.Notes)
 	d.ImageURL = strings.TrimSpace(d.ImageURL)

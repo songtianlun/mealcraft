@@ -18,12 +18,14 @@ import {
   X,
 } from 'lucide-react'
 import { api } from '../api/client'
+import { DishOptions, TakeoutTag } from '../components/DishSource'
 import { SharePlanModal, type ShareMode } from '../components/SharePlanModal'
 import {
   ALL_MEALS,
   DAY_LABELS,
   MEAL_LABELS,
   formatQty,
+  isTakeout,
   type Dish,
   type GroceryItem,
   type MealPlan,
@@ -203,7 +205,8 @@ export function PlanDetailPage({
     const existingIds = new Set(
       plan.items.filter((i) => i.day_of_week === day && i.meal_type === meal).map((i) => i.dish_id)
     )
-    const candidate = dishes.find((d) => !existingIds.has(d.id)) || dishes[0]
+    const unused = dishes.filter((d) => !existingIds.has(d.id))
+    const candidate = unused.find((d) => !isTakeout(d)) || unused[0] || dishes[0]
     const next: PlanItem[] = [
       ...plan.items,
       {
@@ -579,11 +582,7 @@ export function PlanDetailPage({
                                     onChange={(e) => handleSwapDish(item, Number(e.target.value))}
                                     className="flex-1 min-w-0 h-8 text-xs font-medium text-stone-800 bg-stone-50/70 hover:bg-white focus:bg-white border border-stone-200 rounded-lg px-2 focus:outline-none focus:border-brand-500"
                                   >
-                                    {dishes.map((d) => (
-                                      <option key={d.id} value={d.id}>
-                                        {d.name}（{d.category}）
-                                      </option>
-                                    ))}
+                                    <DishOptions dishes={dishes} showCategory />
                                   </select>
                                   <select
                                     value={item.servings}
@@ -638,6 +637,7 @@ export function PlanDetailPage({
                                         }`}
                                       />
                                       <span>{item.dish_name}</span>
+                                      {isTakeout(item) && <TakeoutTag shop={item.shop} />}
                                       {item.servings !== 1 && (
                                         <span className="text-[10px] font-semibold text-brand-700 bg-brand-100 px-1 rounded">
                                           ×{item.servings}
@@ -863,11 +863,7 @@ export function PlanDetailPage({
                                     onChange={(e) => handleSwapDish(item, Number(e.target.value))}
                                     className="flex-1 min-w-0 h-9 text-xs font-medium text-stone-800 bg-stone-50 border border-stone-200 rounded-xl px-2.5 focus:outline-none focus:border-brand-500"
                                   >
-                                    {dishes.map((d) => (
-                                      <option key={d.id} value={d.id}>
-                                        {d.name}
-                                      </option>
-                                    ))}
+                                    <DishOptions dishes={dishes} />
                                   </select>
                                   <select
                                     value={item.servings}
@@ -919,6 +915,7 @@ export function PlanDetailPage({
                                         <span className="text-sm font-medium text-stone-900 truncate">
                                           {item.dish_name}
                                         </span>
+                                        {isTakeout(item) && <TakeoutTag shop={item.shop} className="min-w-0" />}
                                       </div>
                                       <div className="flex items-center gap-1.5 shrink-0">
                                         <span className="text-[10px] text-stone-400">
