@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { CalendarDays, Clock, Edit3, Trash2, X } from 'lucide-react'
+import { BookmarkPlus, CalendarDays, Clock, Edit3, Trash2, X } from 'lucide-react'
 import { MEAL_LABELS, isTakeout, type Dish, type MealLog } from '../types'
 import { formatMonthDayWeek, relativeDayLabel } from '../utils/date'
 import { MEAL_META } from '../utils/mealMeta'
@@ -13,6 +13,7 @@ export function MealLogDetailSheet({
   writable,
   onClose,
   onEdit,
+  onOrganize,
   onDelete,
   onOpenDay,
   onOpenPhoto,
@@ -23,6 +24,7 @@ export function MealLogDetailSheet({
   writable: boolean
   onClose: () => void
   onEdit: () => void
+  onOrganize: () => void
   onDelete: () => void
   onOpenDay: () => void
   onOpenPhoto: (url: string) => void
@@ -89,6 +91,13 @@ export function MealLogDetailSheet({
                 )
               })}
             </div>
+          )}
+
+          {writable && (
+            <button type="button" onClick={onOrganize} className="btn btn-sm btn-soft">
+              <BookmarkPlus className="w-4 h-4" />
+              {log.dish_ids.some((id) => dishById.has(id)) ? '调整菜品' : '存为菜品 / 关联'}
+            </button>
           )}
 
           {log.notes && (

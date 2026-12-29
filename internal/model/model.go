@@ -264,6 +264,20 @@ type MealLog struct {
 	UpdatedAt time.Time      `json:"updated_at"`
 }
 
+// MealLogDishItem is one dish of a meal log: either an existing library dish (DishID)
+// or a new one to add to the library (Dish).
+type MealLogDishItem struct {
+	DishID int64 `json:"dish_id,omitempty"`
+	Dish   *Dish `json:"dish,omitempty"`
+}
+
+// MealLogDishesInput replaces the dishes of a meal log. A nil Title or Notes keeps the stored text.
+type MealLogDishesInput struct {
+	Items []MealLogDishItem `json:"items"`
+	Title *string           `json:"title"`
+	Notes *string           `json:"notes"`
+}
+
 // Meal log eaten_at sources.
 const (
 	EatenAtSourceAuto   = "auto"

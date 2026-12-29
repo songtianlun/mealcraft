@@ -151,6 +151,56 @@ func (s *Server) handleUpdateMealLog(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"log": updated})
 }
 
+// maxMealLogDishes caps how many dishes one meal log can be split into.
+const maxMealLogDishes = 20
+
+// handleSetMealLogDishes turns a meal log's content into library dishes and/or links it to existing ones.
+func (s *Server) handleSetMealLogDishes(w http.ResponseWriter, r *http.Request) {
+	spaceID, ok := s.resolveSpace(w, r, true)
+	if !ok {
+		return
+	}
+	id, err := parsePathID(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	var req model.MealLogDishesInput
+	if err := decodeJSON(r, &req); err != nil || req.Items == nil {
+		writeError(w, http.StatusBadRequest, "请求格式错误")
+		return
+	}
+	if len(req.Items) > maxMealLogDishes {
+		writeError(w, http.StatusBadRequest, "一条记录关联的菜品过多")
+		return
+	}
+	for _, it := range req.Items {
+		if it.Dish == nil {
+			continue
+		}
+		if strings.TrimSpace(it.Dish.Name) == "" {
+			writeError(w, http.StatusBadRequest, "请填写菜品名称")
+			return
+		}
+		if !validDishSource(it.Dish.Source) {
+			writeError(w, http.StatusBadRequest, "菜品来源无效")
+			return
+		}
+	}
+
+	log, created, err := s.store.SetMealLogDishes(currentUser(r).ID, spaceID, id, req)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, "餐饮记录不存在")
+	case errors.Is(err, store.ErrDishNotFound):
+		writeError(w, http.StatusBadRequest, "所选菜品不存在，可能已被删除，请刷新后重试")
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, "保存菜品失败")
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"log": log, "dishes": created})
+	}
+}
+
 func (s *Server) handleDeleteMealLog(w http.ResponseWriter, r *http.Request) {
 	spaceID, ok := s.resolveSpace(w, r, true)
 	if !ok {

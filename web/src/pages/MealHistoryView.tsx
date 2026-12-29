@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ChevronDown, Image as ImageIcon, Plus, Search, Users, UtensilsCrossed, X } from 'lucide-react'
 import { api } from '../api/client'
 import { MealLogDetailSheet } from '../components/MealLogDetailSheet'
+import { MealLogDishesModal } from '../components/MealLogDishesModal'
 import { MealLogModal } from '../components/MealLogModal'
 import { DinerTag, LogAttribution, MemberAvatar } from '../components/MemberAvatar'
 import { PhotoLightbox } from '../components/PhotoLightbox'
@@ -52,6 +53,7 @@ interface MonthGroup {
 export function MealHistoryView({
   currentSpace,
   dishes,
+  onDishesChange,
   uploadEnabled,
   members: spaceMembers,
   meId,
@@ -60,6 +62,7 @@ export function MealHistoryView({
 }: {
   currentSpace: Space | null
   dishes: Dish[]
+  onDishesChange: (dishes: Dish[]) => void
   uploadEnabled: boolean
   members: DinerMember[]
   meId: number
@@ -83,6 +86,7 @@ export function MealHistoryView({
 
   const [detail, setDetail] = useState<MealLog | null>(null)
   const [editing, setEditing] = useState<{ log: MealLog | null; date: string; meal: MealType } | null>(null)
+  const [organizing, setOrganizing] = useState<MealLog | null>(null)
   const [lightboxUrl, setLightboxUrl] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -514,6 +518,10 @@ export function MealHistoryView({
             setEditing({ log: detail, date: detail.log_date, meal: detail.meal_type })
             setDetail(null)
           }}
+          onOrganize={() => {
+            setOrganizing(detail)
+            setDetail(null)
+          }}
           onDelete={() => void handleDelete(detail)}
           onOpenDay={() => onOpenDay(detail.log_date)}
           onOpenPhoto={setLightboxUrl}
@@ -532,6 +540,18 @@ export function MealHistoryView({
           spaceId={currentSpace?.id ?? 0}
           onClose={() => setEditing(null)}
           onSave={handleSave}
+        />
+      )}
+
+      {organizing && writable && (
+        <MealLogDishesModal
+          log={organizing}
+          onClose={() => setOrganizing(null)}
+          onSaved={(log, library, created) => {
+            onDishesChange(library)
+            setLogs((prev) => prev.map((l) => (l.id === log.id ? log : l)))
+            flashNotice(created > 0 ? `已存入 ${created} 个菜品并关联` : '已更新关联的菜品')
+          }}
         />
       )}
 

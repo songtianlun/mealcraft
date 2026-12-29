@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Camera, CalendarDays, Clock, Edit3, List, Plus, Trash2 } from 'lucide-react'
+import { BookmarkPlus, Camera, CalendarDays, Clock, Edit3, List, Plus, Trash2 } from 'lucide-react'
 import { api } from '../api/client'
 import { DateNavigator, slideClass } from '../components/DateNavigator'
+import { MealLogDishesModal } from '../components/MealLogDishesModal'
 import { MealLogModal } from '../components/MealLogModal'
 import { DinerTag, LogAttribution } from '../components/MemberAvatar'
 import { PhotoLightbox } from '../components/PhotoLightbox'
@@ -121,6 +122,7 @@ export function MealLogPage({
         key={currentSpace?.id}
         currentSpace={currentSpace}
         dishes={dishes}
+        onDishesChange={setDishes}
         uploadEnabled={uploadEnabled}
         members={members}
         meId={currentUser.id}
@@ -136,6 +138,7 @@ export function MealLogPage({
       selectedDate={selectedDate}
       onChangeDate={onChangeDate}
       dishes={dishes}
+      onDishesChange={setDishes}
       plans={plans}
       uploadEnabled={uploadEnabled}
       members={members}
@@ -150,6 +153,7 @@ function MealDayView({
   selectedDate,
   onChangeDate,
   dishes,
+  onDishesChange,
   plans,
   uploadEnabled,
   members,
@@ -160,6 +164,7 @@ function MealDayView({
   selectedDate: string
   onChangeDate: (date: string, options?: { replace?: boolean }) => void
   dishes: Dish[]
+  onDishesChange: (dishes: Dish[]) => void
   plans: MealPlan[]
   uploadEnabled: boolean
   members: DinerMember[]
@@ -182,6 +187,7 @@ function MealDayView({
     editing: MealLog | null
     mealType: MealType
   }>({ open: false, editing: null, mealType: defaultMealByHour() })
+  const [organizing, setOrganizing] = useState<MealLog | null>(null)
   const [lightboxUrl, setLightboxUrl] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -259,7 +265,7 @@ function MealDayView({
   // ← / → switch days on desktop when nothing else has focus.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (modalState.open || lightboxUrl) return
+      if (modalState.open || organizing || lightboxUrl) return
       const t = e.target as HTMLElement
       if (t.closest('input, textarea, select, [contenteditable="true"]')) return
       if (e.key === 'ArrowLeft') onChangeDate(addDays(selectedDate, -1), { replace: true })
@@ -267,7 +273,7 @@ function MealDayView({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selectedDate, onChangeDate, modalState.open, lightboxUrl])
+  }, [selectedDate, onChangeDate, modalState.open, organizing, lightboxUrl])
 
   const shownDate = shown?.date ?? selectedDate
   const logs = shown?.logs ?? []
@@ -540,7 +546,7 @@ function MealDayView({
                               )}
                             </div>
 
-                            {entry.dish_ids.length > 0 && (
+                            {(writable || entry.dish_ids.length > 0) && (
                               <div className="flex flex-wrap gap-1.5">
                                 {entry.dish_ids.map((id) => {
                                   const d = dishById.get(id)
@@ -552,6 +558,16 @@ function MealDayView({
                                     </span>
                                   )
                                 })}
+                                {writable && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setOrganizing(entry)}
+                                    className="chip bg-brand-50 text-brand-800 hover:bg-brand-100 transition cursor-pointer"
+                                  >
+                                    <BookmarkPlus className="w-3 h-3" />
+                                    {entry.dish_ids.some((id) => dishById.has(id)) ? '调整菜品' : '存为菜品 / 关联'}
+                                  </button>
+                                )}
                               </div>
                             )}
 
@@ -624,6 +640,18 @@ function MealDayView({
           spaceId={spaceId}
           onClose={() => setModalState((prev) => ({ ...prev, open: false, editing: null }))}
           onSave={handleSaveLog}
+        />
+      )}
+
+      {organizing && writable && (
+        <MealLogDishesModal
+          log={organizing}
+          onClose={() => setOrganizing(null)}
+          onSaved={(log, library, created) => {
+            onDishesChange(library)
+            flashNotice(created > 0 ? `已存入 ${created} 个菜品并关联` : '已更新关联的菜品')
+            invalidate(log.log_date)
+          }}
         />
       )}
 

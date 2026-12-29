@@ -148,6 +148,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/meal-logs", s.requireAuth(s.handleListMealLogs))
 	s.mux.HandleFunc("POST /api/meal-logs", s.requireAuth(s.handleCreateMealLog))
 	s.mux.HandleFunc("PUT /api/meal-logs/{id}", s.requireAuth(s.handleUpdateMealLog))
+	s.mux.HandleFunc("PUT /api/meal-logs/{id}/dishes", s.requireAuth(s.handleSetMealLogDishes))
 	s.mux.HandleFunc("DELETE /api/meal-logs/{id}", s.requireAuth(s.handleDeleteMealLog))
 
 	// Units endpoints (scoped to active space + built-in global units)

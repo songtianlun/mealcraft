@@ -107,6 +107,23 @@ func (s *Store) GetDish(spaceID, dishID int64) (model.Dish, error) {
 
 // CreateDish inserts a dish and all of its ingredient/seasoning rows into a space.
 func (s *Store) CreateDish(userID, spaceID int64, input model.Dish) (model.Dish, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return model.Dish{}, err
+	}
+	defer tx.Rollback()
+
+	d, err := createDishTx(tx, userID, spaceID, input)
+	if err != nil {
+		return model.Dish{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return model.Dish{}, err
+	}
+	return d, nil
+}
+
+func createDishTx(tx *sql.Tx, userID, spaceID int64, input model.Dish) (model.Dish, error) {
 	d := normalizeDish(input)
 	d.UserID = userID
 	d.SpaceID = spaceID
@@ -115,12 +132,6 @@ func (s *Store) CreateDish(userID, spaceID int64, input model.Dish) (model.Dish,
 	d.UpdatedAt = now
 
 	mealTypesJSON, _ := json.Marshal(d.MealTypes)
-
-	tx, err := s.db.Begin()
-	if err != nil {
-		return model.Dish{}, err
-	}
-	defer tx.Rollback()
 
 	res, err := tx.Exec(
 		`INSERT INTO dishes (user_id, space_id, name, category, meal_types, source, shop, notes, image_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -140,10 +151,6 @@ func (s *Store) CreateDish(userID, spaceID int64, input model.Dish) (model.Dish,
 		return model.Dish{}, err
 	}
 	d.Ingredients = savedIngs
-
-	if err := tx.Commit(); err != nil {
-		return model.Dish{}, err
-	}
 	return d, nil
 }
 
