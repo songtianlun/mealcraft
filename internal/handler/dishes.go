@@ -19,9 +19,15 @@ func (s *Server) handleListDishes(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "获取菜品库失败")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"dishes": dishes})
+	eaten, err := s.store.DishEatenStats(spaceID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "统计菜品食用次数失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"dishes": dishes, "eaten": eaten})
 }
 
+// handleGetDish returns a dish together with every meal log it was eaten in, newest first.
 func (s *Server) handleGetDish(w http.ResponseWriter, r *http.Request) {
 	spaceID, ok := s.resolveSpace(w, r, false)
 	if !ok {
@@ -41,7 +47,12 @@ func (s *Server) handleGetDish(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "读取菜品失败")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"dish": dish})
+	logs, err := s.store.ListMealLogsByDish(spaceID, id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "读取食用记录失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"dish": dish, "logs": logs})
 }
 
 func (s *Server) handleCreateDish(w http.ResponseWriter, r *http.Request) {

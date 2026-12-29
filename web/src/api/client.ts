@@ -1,6 +1,7 @@
 import type {
   AuthStatus,
   Dish,
+  DishEaten,
   IngredientKind,
   IngredientOption,
   IngredientSuggestion,
@@ -10,6 +11,7 @@ import type {
   MailRecipientCandidate,
   MailRecipientMode,
   MealLog,
+  MealStats,
   MealLogDishItem,
   MealLogInput,
   MealPlan,
@@ -276,7 +278,10 @@ export const api = {
     request<{ ok: boolean }>(`/api/ingredients/${id}`, { method: 'DELETE' }),
 
   // Dishes
-  listDishes: () => request<{ dishes: Dish[] }>('/api/dishes'),
+  /** `eaten` maps dish id -> how often it was eaten; dishes never eaten are absent. */
+  listDishes: () => request<{ dishes: Dish[]; eaten?: Record<number, DishEaten> }>('/api/dishes'),
+  /** A dish plus every meal it was part of, newest first. */
+  getDish: (id: number) => request<{ dish: Dish; logs: MealLog[] }>(`/api/dishes/${id}`),
   createDish: (dish: Omit<Dish, 'id' | 'user_id' | 'space_id' | 'created_at' | 'updated_at'>) =>
     request<{ dish: Dish }>('/api/dishes', {
       method: 'POST',
@@ -427,6 +432,13 @@ export const api = {
     return request<{ logs: MealLog[]; counts?: Record<string, number>; earliest?: string }>(
       `/api/meal-logs${q ? `?${q}` : ''}`
     )
+  },
+  mealStats: (params: { from?: string; to?: string; diner?: number }) => {
+    const sp = new URLSearchParams()
+    if (params.from) sp.set('from', params.from)
+    if (params.to) sp.set('to', params.to)
+    if (params.diner) sp.set('diner', String(params.diner))
+    return request<{ stats: MealStats }>(`/api/meal-logs/stats?${sp}`)
   },
   createMealLog: (
     payload: MealLogInput

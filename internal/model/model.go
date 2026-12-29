@@ -464,3 +464,57 @@ type MailRecipientCandidate struct {
 	Disabled    bool   `json:"disabled"`
 	Email       string `json:"-"`
 }
+
+// DishEaten summarises how often a library dish shows up in meal logs.
+type DishEaten struct {
+	Count    int    `json:"count"`
+	LastDate string `json:"last_date"` // YYYY-MM-DD
+}
+
+// MealStats aggregates meal logs over a date range. Every log is exactly one of Homemade, Takeout
+// (at least one takeout dish) or Unlinked (no library dish, so its source is unknown).
+type MealStats struct {
+	Logs     int            `json:"logs"`
+	Photos   int            `json:"photos"`
+	Homemade int            `json:"homemade"`
+	Takeout  int            `json:"takeout"`
+	Unlinked int            `json:"unlinked"`
+	Daily    []DayStat      `json:"daily"`  // only days with logs, oldest first
+	Meals    []MealTypeStat `json:"meals"`  // breakfast, lunch, dinner, snack
+	Dishes   []DishStat     `json:"dishes"` // most eaten first
+	Shops    []ShopStat     `json:"shops"`  // most ordered first
+}
+
+// DayStat counts one day's logs by source.
+type DayStat struct {
+	Date     string `json:"date"`
+	Homemade int    `json:"homemade"`
+	Takeout  int    `json:"takeout"`
+	Unlinked int    `json:"unlinked"`
+}
+
+// MealTypeStat counts the logs of one meal slot.
+type MealTypeStat struct {
+	MealType string `json:"meal_type"`
+	Count    int    `json:"count"`
+	Takeout  int    `json:"takeout"`
+}
+
+// DishStat counts the meals that included one library dish.
+type DishStat struct {
+	DishID   int64  `json:"dish_id"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	Source   string `json:"source"`
+	Shop     string `json:"shop"`
+	ImageURL string `json:"image_url,omitempty"`
+	Count    int    `json:"count"`
+	LastDate string `json:"last_date"`
+}
+
+// ShopStat counts the takeout meals ordered from one restaurant; Shop is empty when not filled in.
+type ShopStat struct {
+	Shop     string `json:"shop"`
+	Count    int    `json:"count"`
+	LastDate string `json:"last_date"`
+}

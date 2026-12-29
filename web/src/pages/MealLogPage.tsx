@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BookmarkPlus, Camera, CalendarDays, Clock, Edit3, List, Plus, Trash2 } from 'lucide-react'
+import { BarChart3, BookmarkPlus, Camera, CalendarDays, Clock, Edit3, List, Plus, Trash2 } from 'lucide-react'
 import { api } from '../api/client'
 import { DateNavigator, slideClass } from '../components/DateNavigator'
 import { MealLogDishesModal } from '../components/MealLogDishesModal'
@@ -26,10 +26,11 @@ import { loadDinerPreference, toDinerMembers, type DinerMember } from '../utils/
 import { addDays, formatMonthDayWeek, getTodayString, getWeekDates, relativeDayLabel } from '../utils/date'
 import { MEAL_META, defaultMealByHour } from '../utils/mealMeta'
 import { MealHistoryView } from './MealHistoryView'
+import { MealStatsView } from './MealStatsView'
 
 export { getTodayString }
 
-export type MealLogView = 'day' | 'all'
+export type MealLogView = 'day' | 'all' | 'stats'
 
 interface MealLogPageProps {
   currentSpace: Space | null
@@ -49,18 +50,19 @@ function greetingByHour(): string {
   return '夜深了，补记一下今天的饮食吧'
 }
 
-/** Segmented switch between the per-day journal and the dense all-records list. */
+/** Segmented switch between the per-day journal, the dense all-records list and statistics. */
 function LogViewSwitch({ view, onChange }: { view: MealLogView; onChange: (v: MealLogView) => void }) {
   const items: { v: MealLogView; label: string; icon: typeof List }[] = [
     { v: 'day', label: '按天记录', icon: CalendarDays },
     { v: 'all', label: '全部记录', icon: List },
+    { v: 'stats', label: '饮食统计', icon: BarChart3 },
   ]
   return (
-    <div role="tablist" className="relative inline-grid grid-cols-2 p-1 rounded-xl bg-stone-200/60">
+    <div role="tablist" className="relative inline-grid grid-cols-3 p-1 rounded-xl bg-stone-200/60">
       <span
         aria-hidden
-        className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-[10px] bg-raised shadow-[var(--shadow-card)] transition-transform duration-300 ease-[cubic-bezier(0.22,0.8,0.24,1)]"
-        style={{ transform: view === 'all' ? 'translateX(100%)' : undefined }}
+        className="absolute inset-y-1 left-1 w-[calc((100%-8px)/3)] rounded-[10px] bg-raised shadow-[var(--shadow-card)] transition-transform duration-300 ease-[cubic-bezier(0.22,0.8,0.24,1)]"
+        style={{ transform: `translateX(${items.findIndex((i) => i.v === view) * 100}%)` }}
       />
       {items.map(({ v, label, icon: Icon }) => (
         <button
@@ -69,7 +71,7 @@ function LogViewSwitch({ view, onChange }: { view: MealLogView; onChange: (v: Me
           role="tab"
           aria-selected={view === v}
           onClick={() => onChange(v)}
-          className={`relative z-10 h-8 px-3.5 rounded-[10px] inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold transition-colors cursor-pointer ${
+          className={`relative z-10 h-8 px-2.5 sm:px-3.5 rounded-[10px] inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold transition-colors cursor-pointer ${
             view === v ? 'text-stone-900' : 'text-stone-500 hover:text-stone-800'
           }`}
         >
@@ -124,6 +126,18 @@ export function MealLogPage({
         dishes={dishes}
         onDishesChange={setDishes}
         uploadEnabled={uploadEnabled}
+        members={members}
+        meId={currentUser.id}
+        switcher={switcher}
+        onOpenDay={(date) => onChangeDate(date)}
+      />
+    )
+  }
+
+  if (view === 'stats') {
+    return (
+      <MealStatsView
+        key={currentSpace?.id}
         members={members}
         meId={currentUser.id}
         switcher={switcher}

@@ -35,6 +35,7 @@ function parseRouteFromPath(pathname: string): AppRoute {
     return { tab: 'logs', planId: null, logDate: logDateMatch[1] }
   }
   if (clean === '/logs/all') return { tab: 'logs', planId: null, logDate: null, logView: 'all' }
+  if (clean === '/logs/stats') return { tab: 'logs', planId: null, logDate: null, logView: 'stats' }
   if (clean === '/logs' || clean === '/') return { tab: 'logs', planId: null, logDate: null }
   if (clean === '/dishes') return { tab: 'dishes', planId: null }
   if (clean === '/spaces') return { tab: 'spaces', planId: null }
@@ -46,6 +47,7 @@ function parseRouteFromPath(pathname: string): AppRoute {
 function routeToPath(route: AppRoute): string {
   if (route.tab === 'logs') {
     if (route.logView === 'all') return '/logs/all'
+    if (route.logView === 'stats') return '/logs/stats'
     if (route.logDate && route.logDate !== getTodayString()) {
       return `/logs/${route.logDate}`
     }
@@ -262,6 +264,7 @@ export default function App() {
       {activeTab === 'dishes' && (
         <DishesPage
           currentSpace={currentSpace}
+          onOpenDay={(date) => navigate({ tab: 'logs', planId: null, logDate: date })}
           onDishesChanged={() => {
             void loadSpaces()
           }}
