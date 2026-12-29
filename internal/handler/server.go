@@ -146,6 +146,7 @@ func (s *Server) registerRoutes() {
 
 	// Daily meal log endpoints (scoped to active space)
 	s.mux.HandleFunc("GET /api/meal-logs", s.requireAuth(s.handleListMealLogs))
+	s.mux.HandleFunc("GET /api/meal-logs/stats", s.requireAuth(s.handleMealStats))
 	s.mux.HandleFunc("POST /api/meal-logs", s.requireAuth(s.handleCreateMealLog))
 	s.mux.HandleFunc("PUT /api/meal-logs/{id}", s.requireAuth(s.handleUpdateMealLog))
 	s.mux.HandleFunc("PUT /api/meal-logs/{id}/dishes", s.requireAuth(s.handleSetMealLogDishes))

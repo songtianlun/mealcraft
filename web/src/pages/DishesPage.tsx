@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChefHat, Edit3, Plus, Search, ShoppingBag, Sparkles, Trash2, UtensilsCrossed, X } from 'lucide-react'
+import { ChefHat, Edit3, Plus, Search, ShoppingBag, Sparkles, Trash2, Utensils, UtensilsCrossed, X } from 'lucide-react'
 import { api } from '../api/client'
+import { DishDetailSheet } from '../components/DishDetailSheet'
 import { DishModal } from '../components/DishModal'
 import { TakeoutTag } from '../components/DishSource'
 import { Callout, EmptyState, Fab, LoadingBlock, PageHeader } from '../components/ui'
@@ -12,41 +13,25 @@ import {
   formatQty,
   isTakeout,
   type Dish,
+  type DishEaten,
   type DishSource,
   type IngredientOption,
   type Space,
   type UnitOption,
 } from '../types'
-
-const CATEGORY_DOT: Record<string, string> = {
-  荤菜: 'bg-rose-500',
-  素菜: 'bg-emerald-500',
-  半荤半素: 'bg-amber-500',
-  汤羹: 'bg-sky-500',
-  主食: 'bg-orange-400',
-  凉菜: 'bg-teal-500',
-  早餐: 'bg-indigo-400',
-  其他: 'bg-stone-400',
-}
-
-const CATEGORY_TINT: Record<string, string> = {
-  荤菜: 'bg-rose-50 text-rose-600',
-  素菜: 'bg-emerald-50 text-emerald-600',
-  半荤半素: 'bg-amber-50 text-amber-700',
-  汤羹: 'bg-sky-50 text-sky-600',
-  主食: 'bg-orange-50 text-orange-600',
-  凉菜: 'bg-teal-50 text-teal-600',
-  早餐: 'bg-indigo-50 text-indigo-600',
-  其他: 'bg-stone-100 text-stone-500',
-}
+import { CATEGORY_DOT, CATEGORY_TINT } from '../utils/category'
+import { agoLabel } from '../utils/date'
 
 interface DishesPageProps {
   currentSpace: Space | null
   onDishesChanged?: () => void
+  onOpenDay: (date: string) => void
 }
 
-export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
+export function DishesPage({ currentSpace, onDishesChanged, onOpenDay }: DishesPageProps) {
   const [dishes, setDishes] = useState<Dish[]>([])
+  const [eaten, setEaten] = useState<Record<number, DishEaten>>({})
+  const [viewing, setViewing] = useState<Dish | null>(null)
   const [ingredients, setIngredients] = useState<IngredientOption[]>([])
   const [units, setUnits] = useState<UnitOption[]>([])
   const [uploadEnabled, setUploadEnabled] = useState(false)
@@ -74,6 +59,7 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
         api.uploadStatus().catch(() => ({ enabled: false })),
       ])
       setDishes(dRes.dishes || [])
+      setEaten(dRes.eaten || {})
       setIngredients(iRes.ingredients || [])
       setUnits(uRes.units || [])
       setUploadEnabled(Boolean(upRes.enabled))
@@ -317,15 +303,16 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
           {filtered.map((dish) => {
             const ingredients = dish.ingredients.filter((i) => i.kind === 'ingredient')
+            const eat = eaten[dish.id]
             const seasonings = dish.ingredients.filter((i) => i.kind === 'seasoning')
             return (
-              <div key={dish.id} className="group card p-4 flex flex-col gap-3.5">
+              <div key={dish.id} className="group relative card p-4 flex flex-col gap-3.5 hover:border-stone-300 transition">
                 <div className="flex items-start gap-3">
                   {dish.image_url ? (
                     <button
                       type="button"
                       onClick={() => setLightboxUrl(dish.image_url || '')}
-                      className="w-14 h-14 rounded-xl overflow-hidden bg-stone-100 shrink-0 cursor-zoom-in"
+                      className="relative z-10 w-14 h-14 rounded-xl overflow-hidden bg-stone-100 shrink-0 cursor-zoom-in"
                     >
                       <img
                         src={dish.image_url}
@@ -345,7 +332,14 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
                   )}
                   <div className="min-w-0 flex-1">
                     <h3 className="font-semibold text-stone-900 text-[15px] leading-snug truncate">
-                      {dish.name}
+                      {/* Stretched over the whole card; the photo and action buttons sit above it. */}
+                      <button
+                        type="button"
+                        onClick={() => setViewing(dish)}
+                        className="max-w-full truncate text-left cursor-pointer after:absolute after:inset-0 after:rounded-2xl"
+                      >
+                        {dish.name}
+                      </button>
                     </h3>
                     <div className="flex flex-wrap items-center gap-1 mt-1.5">
                       {isTakeout(dish) && <TakeoutTag shop={dish.shop} />}
@@ -359,7 +353,7 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
                     </div>
                   </div>
                   {writable && (
-                    <div className="flex items-center -mr-1.5 -mt-1 shrink-0 md:opacity-0 md:group-hover:opacity-100 transition">
+                    <div className="relative z-10 flex items-center -mr-1.5 -mt-1 shrink-0 md:focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100 transition">
                       <button
                         type="button"
                         onClick={() => {
@@ -409,6 +403,20 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
                     {dish.notes}
                   </p>
                 )}
+
+                <div className="mt-auto pt-3 border-t border-stone-100 flex items-center gap-1.5 text-xs text-stone-500 tabular-nums">
+                  <Utensils className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                  {eat ? (
+                    <>
+                      <span>
+                        吃过 <b className="font-semibold text-stone-800">{eat.count}</b> 次
+                      </span>
+                      <span className="ml-auto">上次 {agoLabel(eat.last_date)}</span>
+                    </>
+                  ) : (
+                    <span className="text-stone-400">还没有吃过的记录</span>
+                  )}
+                </div>
               </div>
             )
           })}
@@ -472,6 +480,24 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
             </div>
           </div>
         </div>
+      )}
+
+      {viewing && (
+        <DishDetailSheet
+          dishId={viewing.id}
+          initial={viewing}
+          onClose={() => setViewing(null)}
+          onEdit={
+            writable
+              ? () => {
+                  setEditing(viewing)
+                  setViewing(null)
+                  setShowModal(true)
+                }
+              : undefined
+          }
+          onOpenDay={onOpenDay}
+        />
       )}
 
       {showModal && writable && (

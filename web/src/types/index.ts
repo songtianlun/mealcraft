@@ -204,6 +204,42 @@ export type MealLogDishItem =
   | { dish_id: number }
   | { dish: Omit<Dish, 'id' | 'user_id' | 'space_id' | 'created_at' | 'updated_at'> }
 
+/** How often a library dish shows up in meal logs. */
+export interface DishEaten {
+  count: number
+  last_date: string // YYYY-MM-DD
+}
+
+/** Meals by source. Takeout = at least one takeout dish; unlinked = no library dish, source unknown. */
+export interface SourceCounts {
+  homemade: number
+  takeout: number
+  unlinked: number
+}
+
+export interface DishStat {
+  dish_id: number
+  name: string
+  category: string
+  source: DishSource
+  shop: string
+  image_url?: string
+  count: number
+  last_date: string
+}
+
+export interface MealStats extends SourceCounts {
+  logs: number
+  photos: number
+  /** Only days with logs, oldest first. */
+  daily: (SourceCounts & { date: string })[]
+  meals: { meal_type: MealType; count: number; takeout: number }[]
+  /** Most eaten first. */
+  dishes: DishStat[]
+  /** Most ordered first; shop is '' when not filled in. */
+  shops: { shop: string; count: number; last_date: string }[]
+}
+
 export interface IngredientSuggestion {
   name: string
   kind: IngredientKind

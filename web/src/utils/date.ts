@@ -101,3 +101,21 @@ export function formatFullStamp(iso: string): string {
   if (Number.isNaN(t.getTime())) return ''
   return t.toLocaleString('zh-CN', { hour12: false })
 }
+
+/** "12月10日", with the year when it isn't the current one. */
+export function formatDay(ymd: string): string {
+  const d = parseYMD(ymd)
+  const year = d.getFullYear() === new Date().getFullYear() ? '' : `${d.getFullYear()}年`
+  return `${year}${d.getMonth() + 1}月${d.getDate()}日`
+}
+
+/** How long ago a day was: "今天" / "昨天" / "12 天前" / "3 个月前" / "2 年前". */
+export function agoLabel(ymd: string, today = getTodayString()): string {
+  const near = relativeDayLabel(ymd, today)
+  if (near) return near
+  const days = diffDays(today, ymd)
+  if (days < 0) return formatDay(ymd)
+  if (days < 60) return `${days} 天前`
+  if (days < 365) return `${Math.floor(days / 30)} 个月前`
+  return `${Math.floor(days / 365)} 年前`
+}
