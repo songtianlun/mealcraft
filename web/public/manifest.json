@@ -4,8 +4,8 @@
   "description": "日常菜谱规划、一站式食材采买汇总与每日餐饮记录",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f6f4f1",
-  "theme_color": "#e35d14",
+  "background_color": "#faf7f6",
+  "theme_color": "#faf7f6",
   "icons": [
     {
       "src": "/brand/logo-192.png",

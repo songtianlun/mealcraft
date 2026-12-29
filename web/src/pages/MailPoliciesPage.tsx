@@ -31,7 +31,7 @@ const POLICY_META: Record<MailPolicyKind, { title: string; desc: string; icon: t
     title: '菜谱通知',
     desc: '菜谱规划的起始日当天发送完整菜单与采买清单，提醒家人提前备菜。',
     icon: BellRing,
-    tint: 'bg-emerald-100 text-emerald-700',
+    tint: 'bg-amber-100 text-amber-700',
   },
 }
 
@@ -197,7 +197,7 @@ function Switch({ checked, disabled, onChange }: { checked: boolean; disabled?: 
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-        checked ? 'bg-brand-600' : 'bg-stone-300'
+        checked ? 'bg-primary' : 'bg-stone-300'
       }`}
     >
       <span
@@ -329,7 +329,7 @@ function PolicyCard({
           <div className="flex items-center gap-2">
             <h2 className="font-semibold text-stone-900">{meta.title}</h2>
             <span
-              className={`chip ${policy.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500'}`}
+              className={`chip ${policy.enabled ? 'bg-amber-50 text-amber-700' : 'bg-stone-100 text-stone-500'}`}
             >
               {policy.enabled ? '已开启' : '已关闭'}
             </span>
@@ -417,7 +417,7 @@ function PolicyCard({
               disabled={!canEdit}
               onClick={() => setMode(m)}
               className={`h-8 rounded-lg text-sm font-medium transition cursor-pointer ${
-                mode === m ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500'
+                mode === m ? 'bg-raised text-stone-900 shadow-sm' : 'text-stone-500'
               }`}
             >
               {m === 'all' ? '家庭组所有人' : '指定成员'}
@@ -444,13 +444,13 @@ function PolicyCard({
                       on && usable
                         ? 'bg-brand-50 border-brand-300 text-brand-800'
                         : usable
-                          ? 'bg-white border-stone-200 text-stone-700 hover:border-stone-300'
+                          ? 'bg-surface border-stone-200 text-stone-700 hover:border-stone-300'
                           : 'bg-stone-50 border-stone-200 text-stone-400'
                     }`}
                   >
                     <span
                       className={`w-5 h-5 rounded-full flex items-center justify-center ${
-                        on && usable ? 'bg-brand-600 text-white' : 'bg-stone-200 text-stone-500'
+                        on && usable ? 'bg-primary text-white' : 'bg-stone-200 text-stone-500'
                       }`}
                     >
                       {on && usable ? <Check className="w-3 h-3" /> : null}

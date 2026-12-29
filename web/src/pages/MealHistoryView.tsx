@@ -284,7 +284,7 @@ export function MealHistoryView({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜索菜名、备注或家人…"
-            className="field pl-9 pr-9 bg-stone-50/80 border-transparent focus:bg-white"
+            className="field pl-9 pr-9 bg-stone-50/80 border-transparent focus:bg-surface"
           />
           {query && (
             <button
@@ -548,8 +548,8 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick: (
       aria-pressed={active}
       className={`h-8 px-3 rounded-full text-[13px] font-medium shrink-0 inline-flex items-center gap-1.5 transition cursor-pointer ${
         active
-          ? 'bg-stone-900 text-white shadow-sm'
-          : 'bg-white text-stone-600 border border-stone-200/80 hover:border-stone-300 hover:text-stone-900'
+          ? 'bg-ink text-on-ink shadow-sm'
+          : 'bg-surface text-stone-600 border border-stone-200/80 hover:border-stone-300 hover:text-stone-900'
       }`}
     >
       {children}
@@ -598,13 +598,13 @@ function MatrixEntry({
     <button
       type="button"
       onClick={onOpen}
-      className="w-full text-left rounded-lg px-2 py-1.5 flex gap-2 hover:bg-white hover:shadow-[var(--shadow-card)] hover:ring-1 hover:ring-stone-200/80 transition cursor-pointer"
+      className="w-full text-left rounded-lg px-2 py-1.5 flex gap-2 hover:bg-surface hover:shadow-[var(--shadow-card)] hover:ring-1 hover:ring-stone-200/80 transition cursor-pointer"
     >
       {thumb && (
         <span className="relative w-9 h-9 rounded-md overflow-hidden bg-stone-100 shrink-0">
           <img src={thumb} alt="" loading="lazy" className="w-full h-full object-cover" />
           {log.images.length > 1 && (
-            <span className="absolute bottom-0 right-0 px-1 text-[9px] leading-[14px] font-semibold text-white bg-stone-900/60 rounded-tl">
+            <span className="absolute bottom-0 right-0 px-1 text-[9px] leading-[14px] font-semibold text-white bg-black/60 rounded-tl">
               {log.images.length}
             </span>
           )}
@@ -656,7 +656,7 @@ function MobileDay({
       >
         <span
           className={`w-10 h-10 rounded-xl flex flex-col items-center justify-center shrink-0 tabular-nums ${
-            isToday ? 'bg-brand-600 text-white' : 'bg-stone-100 text-stone-800'
+            isToday ? 'bg-primary text-white' : 'bg-stone-100 text-stone-800'
           }`}
         >
           <span className="text-[15px] font-bold leading-none">{d.getDate()}</span>
@@ -730,7 +730,7 @@ function MobileEntry({
         <span className="relative w-10 h-10 rounded-lg overflow-hidden bg-stone-100 shrink-0">
           <img src={thumb} alt="" loading="lazy" className="w-full h-full object-cover" />
           {log.images.length > 1 && (
-            <span className="absolute bottom-0 right-0 px-1 text-[9px] leading-[14px] font-semibold text-white bg-stone-900/60 rounded-tl">
+            <span className="absolute bottom-0 right-0 px-1 text-[9px] leading-[14px] font-semibold text-white bg-black/60 rounded-tl">
               {log.images.length}
             </span>
           )}

@@ -132,7 +132,7 @@ export function DateNavigator({
               className="absolute inset-y-0 left-0 w-[calc(100%/7)] p-0.5 transition-transform duration-300 ease-[cubic-bezier(0.22,0.8,0.24,1)]"
               style={{ transform: `translateX(${selectedIndex * 100}%)` }}
             >
-              <span className="block w-full h-full rounded-2xl bg-gradient-to-b from-brand-500 to-brand-600 shadow-[var(--shadow-brand)]" />
+              <span className="block w-full h-full rounded-2xl bg-primary shadow-[var(--shadow-brand)]" />
             </span>
           )}
           {weekDates.map((dStr) => {
@@ -312,7 +312,7 @@ export function MonthCalendarSheet({
                     onClick={() => onPick(dStr)}
                     className={`relative mx-auto w-11 h-11 rounded-full flex flex-col items-center justify-center text-sm tabular-nums transition cursor-pointer ${
                       active
-                        ? 'bg-brand-600 text-white font-bold shadow-[var(--shadow-brand)]'
+                        ? 'bg-primary text-white font-bold shadow-[var(--shadow-brand)]'
                         : `${heat} ${
                             inMonth ? 'text-stone-800 hover:ring-2 hover:ring-brand-200' : 'text-stone-300'
                           } ${isDayToday ? 'ring-2 ring-brand-400 font-bold text-brand-700' : ''}`

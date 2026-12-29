@@ -21,22 +21,22 @@ import {
 const CATEGORY_DOT: Record<string, string> = {
   荤菜: 'bg-rose-500',
   素菜: 'bg-emerald-500',
-  半荤半素: 'bg-brand-500',
+  半荤半素: 'bg-amber-500',
   汤羹: 'bg-sky-500',
   主食: 'bg-orange-400',
   凉菜: 'bg-teal-500',
-  早餐: 'bg-yellow-500',
+  早餐: 'bg-indigo-400',
   其他: 'bg-stone-400',
 }
 
 const CATEGORY_TINT: Record<string, string> = {
   荤菜: 'bg-rose-50 text-rose-600',
   素菜: 'bg-emerald-50 text-emerald-600',
-  半荤半素: 'bg-brand-50 text-brand-600',
+  半荤半素: 'bg-amber-50 text-amber-700',
   汤羹: 'bg-sky-50 text-sky-600',
   主食: 'bg-orange-50 text-orange-600',
   凉菜: 'bg-teal-50 text-teal-600',
-  早餐: 'bg-yellow-50 text-yellow-700',
+  早餐: 'bg-indigo-50 text-indigo-600',
   其他: 'bg-stone-100 text-stone-500',
 }
 
@@ -231,7 +231,7 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
               onClick={() => setSource(key)}
               aria-pressed={source === key}
               className={`h-9 sm:px-6 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                source === key ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-500 hover:text-stone-800'
+                source === key ? 'bg-raised text-stone-900 shadow-xs' : 'text-stone-500 hover:text-stone-800'
               }`}
             >
               {key === 'homemade' && <ChefHat className="w-4 h-4" />}
@@ -252,8 +252,8 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
                 onClick={() => setCategory(cat)}
                 className={`h-8 px-3.5 rounded-full text-[13px] font-medium shrink-0 transition cursor-pointer inline-flex items-center gap-1.5 ${
                   active
-                    ? 'bg-stone-900 text-white'
-                    : 'bg-white text-stone-600 border border-stone-200/80 hover:border-stone-300'
+                    ? 'bg-ink text-on-ink'
+                    : 'bg-surface text-stone-600 border border-stone-200/80 hover:border-stone-300'
                 }`}
               >
                 {cat !== '全部' && (
@@ -261,7 +261,7 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
                 )}
                 {cat}
                 {count > 0 && (
-                  <span className={`tabular-nums text-[11px] ${active ? 'text-white/60' : 'text-stone-400'}`}>
+                  <span className={`tabular-nums text-[11px] ${active ? 'opacity-60' : 'text-stone-400'}`}>
                     {count}
                   </span>
                 )}
@@ -353,11 +353,9 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
                         <i className={`w-1.5 h-1.5 rounded-full ${CATEGORY_DOT[dish.category] || 'bg-stone-400'}`} />
                         {dish.category}
                       </span>
-                      {dish.meal_types.map((m) => (
-                        <span key={m} className="chip bg-stone-50 text-stone-500 border border-stone-200/70">
-                          {MEAL_LABELS[m]}
-                        </span>
-                      ))}
+                      <span className="text-[11px] text-stone-500 px-1">
+                        {dish.meal_types.map((m) => MEAL_LABELS[m]).join(' · ')}
+                      </span>
                     </div>
                   </div>
                   {writable && (
@@ -467,7 +465,7 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
                 type="button"
                 disabled={seeding}
                 onClick={() => void handleConfirmSeedSamples()}
-                className="col-span-2 h-11 sm:h-10 px-5 rounded-xl text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50 shadow-xs cursor-pointer"
+                className="col-span-2 h-11 sm:h-10 px-5 rounded-xl text-sm font-semibold bg-primary text-white hover:bg-primary-hover disabled:opacity-50 shadow-xs cursor-pointer"
               >
                 {seeding ? '正在导入...' : '确认导入 10 道示例菜'}
               </button>
@@ -495,7 +493,7 @@ export function DishesPage({ currentSpace, onDishesChanged }: DishesPageProps) {
       {lightboxUrl && (
         <div
           onClick={() => setLightboxUrl('')}
-          className="fixed inset-0 z-[70] bg-stone-950/85 backdrop-blur-xs flex items-center justify-center p-4 cursor-zoom-out"
+          className="fixed inset-0 z-[70] bg-black/85 backdrop-blur-xs flex items-center justify-center p-4 cursor-zoom-out"
         >
           <button
             type="button"

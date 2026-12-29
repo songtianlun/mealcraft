@@ -182,7 +182,7 @@ export function PlannerPage({
                     <div className="flex items-center gap-2 mt-1.5 text-xs text-stone-500">
                       <span
                         className={`chip ${
-                          confirmed ? 'bg-emerald-50 text-emerald-700' : 'bg-brand-50 text-brand-700'
+                          confirmed ? 'bg-amber-50 text-amber-700' : 'bg-stone-100 text-stone-600'
                         }`}
                       >
                         {confirmed ? <CheckCircle2 className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
@@ -214,8 +214,8 @@ export function PlannerPage({
                         className={`h-7 rounded-lg text-xs font-medium flex items-center justify-center ${
                           on
                             ? confirmed
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : 'bg-brand-100 text-brand-700'
+                              ? 'bg-brand-100 text-brand-700'
+                              : 'bg-stone-200 text-stone-600'
                             : 'bg-stone-50 text-stone-300'
                         }`}
                       >

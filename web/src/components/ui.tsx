@@ -46,7 +46,7 @@ export function Fab({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="md:hidden fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 h-12 pl-4 pr-5 rounded-full bg-brand-600 text-white text-sm font-semibold shadow-[var(--shadow-brand)] inline-flex items-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-60"
+      className="md:hidden fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 h-12 pl-4 pr-5 rounded-full bg-primary text-white text-sm font-semibold shadow-[var(--shadow-brand)] inline-flex items-center gap-1.5 active:scale-95 transition cursor-pointer disabled:opacity-60"
     >
       {icon}
       {label}
@@ -62,8 +62,8 @@ const CALLOUT_STYLES: Record<CalloutTone, { box: string; icon: ReactNode }> = {
     icon: <Info className="w-4 h-4 text-brand-600 shrink-0" />,
   },
   success: {
-    box: 'bg-emerald-50 text-emerald-800 border-emerald-200/70',
-    icon: <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />,
+    box: 'bg-amber-50 text-amber-800 border-amber-200/70',
+    icon: <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0" />,
   },
   readonly: {
     box: 'bg-sky-50 text-sky-800 border-sky-200/70',

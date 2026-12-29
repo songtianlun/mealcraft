@@ -186,7 +186,7 @@ export function IngredientCombobox({
               width: rect.width,
               maxHeight: rect.maxHeight,
             }}
-            className="z-[80] bg-white rounded-xl border border-stone-200 shadow-xl overflow-y-auto py-1"
+            className="z-[80] bg-surface rounded-xl border border-stone-200 shadow-xl overflow-y-auto py-1"
           >
             {filtered.map((item, idx) => {
               const isSelected = exactMatch?.id === item.id
@@ -210,8 +210,8 @@ export function IngredientCombobox({
                     <span
                       className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${
                         item.kind === 'seasoning'
-                          ? 'bg-brand-100 text-brand-800'
-                          : 'bg-emerald-100 text-emerald-800'
+                          ? 'bg-sky-100 text-sky-800'
+                          : 'bg-orange-100 text-orange-800'
                       }`}
                     >
                       {item.kind === 'seasoning' ? '料' : '菜'}
@@ -285,7 +285,7 @@ export function IngredientCombobox({
           setOpen(true)
         }}
         onKeyDown={handleKeyDown}
-        className="w-full h-10 sm:h-9 pl-2.5 pr-12 text-sm rounded-lg border border-stone-300 bg-white focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500"
+        className="w-full h-10 sm:h-9 pl-2.5 pr-12 text-sm rounded-lg border border-stone-300 bg-surface focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500"
       />
       <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
         {value && (

@@ -20,7 +20,7 @@ export function SharePlanModal({
   onClose,
 }: SharePlanModalProps) {
   const [mode, setMode] = useState<ShareMode>(initialMode)
-  const [theme, setTheme] = useState<PosterTheme>('warm')
+  const [theme, setTheme] = useState<PosterTheme>('coral')
   const [includeGroceries, setIncludeGroceries] = useState(true)
   const [includeSeasonings, setIncludeSeasonings] = useState(true)
   const [blob, setBlob] = useState<Blob | null>(null)
@@ -224,7 +224,7 @@ export function SharePlanModal({
               }}
               className={`py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 mode === 'image'
-                  ? 'bg-white text-stone-900 shadow-2xs'
+                  ? 'bg-raised text-stone-900 shadow-2xs'
                   : 'text-stone-500 hover:text-stone-800'
               }`}
             >
@@ -239,7 +239,7 @@ export function SharePlanModal({
               }}
               className={`py-1.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 mode === 'email'
-                  ? 'bg-white text-stone-900 shadow-2xs'
+                  ? 'bg-raised text-stone-900 shadow-2xs'
                   : 'text-stone-500 hover:text-stone-800'
               }`}
             >
@@ -254,7 +254,7 @@ export function SharePlanModal({
               <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-stone-100">
                 {(
                   [
-                    { id: 'warm', label: '暖米手账' },
+                    { id: 'coral', label: '暖杏珊瑚' },
                     { id: 'minimal', label: '极简白纸' },
                     { id: 'dark', label: '暖夜深色' },
                   ] as const
@@ -265,7 +265,7 @@ export function SharePlanModal({
                     onClick={() => setTheme(t.id)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
                       theme === t.id
-                        ? 'bg-white text-stone-900 shadow-2xs'
+                        ? 'bg-raised text-stone-900 shadow-2xs'
                         : 'text-stone-500 hover:text-stone-800'
                     }`}
                   >
@@ -307,7 +307,7 @@ export function SharePlanModal({
           <>
             <div className="flex-1 overflow-y-auto bg-stone-100/80 p-3 sm:p-5 flex flex-col items-center">
               {notice && (
-                <div className="w-full mb-3 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 text-center">
+                <div className="w-full mb-3 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 text-center">
                   {notice}
                 </div>
               )}
@@ -328,12 +328,12 @@ export function SharePlanModal({
               )}
             </div>
 
-            <div className="px-4 sm:px-5 pt-3 pb-[calc(0.85rem+env(safe-area-inset-bottom))] sm:py-3.5 border-t border-stone-100 bg-white shrink-0 flex items-center gap-2">
+            <div className="px-4 sm:px-5 pt-3 pb-[calc(0.85rem+env(safe-area-inset-bottom))] sm:py-3.5 border-t border-stone-100 bg-surface shrink-0 flex items-center gap-2">
               <button
                 type="button"
                 disabled={!blob || rendering}
                 onClick={() => void handleCopyImage()}
-                className="flex-1 h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white shadow-xs disabled:opacity-40 inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                className="flex-1 h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold bg-primary hover:bg-primary-hover active:scale-[0.98] text-white shadow-xs disabled:opacity-40 inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
                 {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                 {copied ? '已拷贝图片' : '拷贝图片'}
@@ -343,7 +343,7 @@ export function SharePlanModal({
                 type="button"
                 disabled={!blob || rendering}
                 onClick={handleDownload}
-                className="flex-1 h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold bg-stone-900 hover:bg-stone-800 active:scale-[0.98] text-white disabled:opacity-40 inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+                className="flex-1 h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold bg-ink hover:bg-ink/85 active:scale-[0.98] text-on-ink disabled:opacity-40 inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 下载 PNG
@@ -366,7 +366,7 @@ export function SharePlanModal({
           <form onSubmit={handleSendEmail} className="flex-1 flex flex-col overflow-hidden">
             <div className="flex-1 overflow-y-auto p-5 space-y-4">
               {notice && (
-                <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">
+                <div className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-800">
                   {notice}
                 </div>
               )}
@@ -393,7 +393,7 @@ export function SharePlanModal({
                   placeholder="输入邮箱地址，多个邮箱用逗号分隔（最多 10 个）"
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500 disabled:bg-stone-100 disabled:text-stone-400"
+                  className="w-full h-11 px-3.5 rounded-xl border border-stone-300 text-sm bg-surface focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500 disabled:bg-stone-100 disabled:text-stone-400"
                 />
               </div>
 
@@ -407,7 +407,7 @@ export function SharePlanModal({
                   placeholder="例如：这周的菜单和采买清单发你啦，周末一起去买菜~"
                   value={emailNote}
                   onChange={(e) => setEmailNote(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500 disabled:bg-stone-100 disabled:text-stone-400"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm bg-surface focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500 disabled:bg-stone-100 disabled:text-stone-400"
                 />
               </div>
 
@@ -427,7 +427,7 @@ export function SharePlanModal({
               </div>
             </div>
 
-            <div className="px-5 pt-3 pb-[calc(0.85rem+env(safe-area-inset-bottom))] sm:py-3.5 border-t border-stone-100 bg-white shrink-0 grid grid-cols-3 sm:flex sm:justify-end gap-2">
+            <div className="px-5 pt-3 pb-[calc(0.85rem+env(safe-area-inset-bottom))] sm:py-3.5 border-t border-stone-100 bg-surface shrink-0 grid grid-cols-3 sm:flex sm:justify-end gap-2">
               <button
                 type="button"
                 onClick={onClose}
@@ -438,7 +438,7 @@ export function SharePlanModal({
               <button
                 type="submit"
                 disabled={mailEnabled === false || sendingEmail}
-                className="col-span-2 h-11 sm:h-10 px-6 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-xs disabled:opacity-45 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="col-span-2 h-11 sm:h-10 px-6 rounded-xl text-sm font-semibold bg-primary hover:bg-primary-hover text-white shadow-xs disabled:opacity-45 inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Send className="w-4 h-4" />
                 {sendingEmail ? '正在发送...' : '发送菜谱邮件'}

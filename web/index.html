@@ -3,7 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#e35d14" />
+    <meta name="theme-color" content="#faf7f6" />
+    <script>
+      // Applied before first paint so dark mode never flashes white. Keep in sync with src/utils/theme.ts.
+      ;(function () {
+        var pref = null
+        try { pref = localStorage.getItem('mealcraft_theme') } catch (e) {}
+        var dark = pref === 'dark' || (pref !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        if (dark) document.querySelector('meta[name="theme-color"]').content = '#131110'
+      })()
+    </script>
     <title>MealCraft · 日常菜谱规划与饮食记录</title>
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/brand/favicon-16.png" />
