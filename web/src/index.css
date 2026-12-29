@@ -2,30 +2,171 @@
 
 /* ------------------------------------------------------------------
  * Design tokens
- * A single warm "tangerine" brand ramp drives every accent in the app,
- * so the whole palette can be tuned from here.
+ * Soft coral-orange with apricot tints on warm, un-yellowed greys. Components only use these names, so both themes are
+ * defined here: dark mode (:root[data-theme="dark"]) re-points the same variables.
+ *
+ *   canvas / surface / raised   page, cards, selected segment thumb
+ *   primary / danger            solid fills under white text
+ *   ink / on-ink                strongest neutral fill and its text (flips in dark)
+ *   stone, brand, hues          low steps are backgrounds, high steps are text
  * ------------------------------------------------------------------ */
 @theme {
-  --color-brand-50: #fff7f0;
-  --color-brand-100: #ffecdb;
-  --color-brand-200: #ffd4b0;
-  --color-brand-300: #ffb57c;
-  --color-brand-400: #fb8f48;
-  --color-brand-500: #f47424;
-  --color-brand-600: #e35d14;
-  --color-brand-700: #bb4711;
-  --color-brand-800: #953a15;
-  --color-brand-900: #793215;
-  --color-brand-950: #421708;
+  --color-brand-50: #fff5ef;
+  --color-brand-100: #ffe9dd;
+  --color-brand-200: #ffd3bd;
+  --color-brand-300: #ffb595;
+  --color-brand-400: #f9916c;
+  --color-brand-500: #ee7650;
+  --color-brand-600: #cc5230;
+  --color-brand-700: #a84325;
+  --color-brand-800: #883820;
+  --color-brand-900: #702f1e;
+  --color-brand-950: #3d170c;
 
-  --color-canvas: #f6f4f1;
+  --color-stone-50: #faf8f7;
+  --color-stone-100: #f4f1f0;
+  --color-stone-200: #e8e3e1;
+  --color-stone-300: #d3ccca;
+  --color-stone-400: #96908d;
+  --color-stone-500: #6f6865;
+  --color-stone-600: #544e4b;
+  --color-stone-700: #3d3835;
+  --color-stone-800: #292523;
+  --color-stone-900: #1a1716;
+  --color-stone-950: #0e0c0b;
+
+  --color-canvas: #faf7f6;
+  --color-surface: #ffffff;
+  --color-raised: #ffffff;
+  --color-primary: #e2633f;
+  --color-primary-hover: #ca5231;
+  --color-danger: #be1a3a;
+  --color-danger-hover: #9c1530;
+  --color-ink: #2a2422;
+  --color-on-ink: #ffffff;
 
   --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
 
-  --shadow-card: 0 1px 2px rgb(41 37 36 / 0.04), 0 1px 3px rgb(41 37 36 / 0.04);
-  --shadow-float: 0 8px 24px -6px rgb(41 37 36 / 0.16), 0 2px 6px rgb(41 37 36 / 0.06);
-  --shadow-brand: 0 8px 20px -6px rgb(227 93 20 / 0.45);
+  --shadow-card: 0 1px 2px rgb(42 28 24 / 0.04), 0 4px 16px -8px rgb(42 28 24 / 0.08);
+  --shadow-float: 0 12px 32px -8px rgb(42 28 24 / 0.18), 0 2px 6px rgb(42 28 24 / 0.06);
+  --shadow-brand: 0 1px 2px rgb(42 28 24 / 0.12), 0 6px 16px -8px rgb(226 99 63 / 0.45);
+}
+
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-brand-50: #2b1d17;
+  --color-brand-100: #3c261c;
+  --color-brand-200: #553425;
+  --color-brand-300: #7a4732;
+  --color-brand-400: #c96b4b;
+  --color-brand-500: #ee8360;
+  --color-brand-600: #ff9d7a;
+  --color-brand-700: #ffb799;
+  --color-brand-800: #ffcfb9;
+  --color-brand-900: #ffe2d4;
+  --color-brand-950: #fff2ea;
+
+  --color-stone-50: #221e1d;
+  --color-stone-100: #2b2624;
+  --color-stone-200: #383230;
+  --color-stone-300: #504844;
+  --color-stone-400: #8f8682;
+  --color-stone-500: #a69d99;
+  --color-stone-600: #beb6b2;
+  --color-stone-700: #d3ccc9;
+  --color-stone-800: #e5e0de;
+  --color-stone-900: #f4f1f0;
+  --color-stone-950: #fbfaf9;
+
+  --color-canvas: #131110;
+  --color-surface: #1c1918;
+  --color-raised: #443c39;
+  --color-primary: #d65f3d;
+  --color-primary-hover: #e47150;
+  --color-ink: #ede8e6;
+  --color-on-ink: #1a1716;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-float: 0 12px 32px -8px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --shadow-brand: 0 1px 2px rgb(0 0 0 / 0.4);
+
+  /* Tinted chips: dark washes behind light text. The 300-500 steps stay as they are. */
+  --color-red-50: #351e1d;
+  --color-red-100: #462221;
+  --color-red-200: #642827;
+  --color-red-600: #f87171;
+  --color-red-700: #fca5a5;
+  --color-red-800: #fecaca;
+  --color-red-900: #fee2e2;
+  --color-rose-50: #361e20;
+  --color-rose-100: #472126;
+  --color-rose-200: #652630;
+  --color-rose-600: #fb7185;
+  --color-rose-700: #fda4af;
+  --color-rose-800: #fecdd3;
+  --color-rose-900: #ffe4e6;
+  --color-orange-50: #372418;
+  --color-orange-100: #482b18;
+  --color-orange-200: #673817;
+  --color-orange-600: #fb923c;
+  --color-orange-700: #fdba74;
+  --color-orange-800: #fed7aa;
+  --color-orange-900: #ffedd5;
+  --color-amber-50: #362916;
+  --color-amber-100: #473415;
+  --color-amber-200: #664614;
+  --color-amber-600: #fbbf24;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+  --color-amber-900: #fef3c7;
+  --color-emerald-50: #1b2c25;
+  --color-emerald-100: #1a392d;
+  --color-emerald-200: #184f3c;
+  --color-emerald-600: #34d399;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
+  --color-emerald-900: #d1fae5;
+  --color-teal-50: #1b2c29;
+  --color-teal-100: #1a3934;
+  --color-teal-200: #194f48;
+  --color-teal-600: #2dd4bf;
+  --color-teal-700: #5eead4;
+  --color-teal-800: #99f6e4;
+  --color-teal-900: #ccfbf1;
+  --color-sky-50: #1a2a31;
+  --color-sky-100: #193542;
+  --color-sky-200: #17495f;
+  --color-sky-600: #38bdf8;
+  --color-sky-700: #7dd3fc;
+  --color-sky-800: #bae6fd;
+  --color-sky-900: #e0f2fe;
+  --color-indigo-50: #252232;
+  --color-indigo-100: #2a2843;
+  --color-indigo-200: #343362;
+  --color-indigo-600: #818cf8;
+  --color-indigo-700: #a5b4fc;
+  --color-indigo-800: #c7d2fe;
+  --color-indigo-900: #e0e7ff;
+  --color-violet-50: #292133;
+  --color-violet-100: #322644;
+  --color-violet-200: #423063;
+  --color-violet-600: #a78bfa;
+  --color-violet-700: #c4b5fd;
+  --color-violet-800: #ddd6fe;
+  --color-violet-900: #ede9fe;
+  --color-pink-50: #351f27;
+  --color-pink-100: #462232;
+  --color-pink-200: #632944;
+  --color-pink-600: #f472b6;
+  --color-pink-700: #f9a8d4;
+  --color-pink-800: #fbcfe8;
+  --color-pink-900: #fce7f3;
 }
 
 @layer base {
@@ -104,7 +245,7 @@
  * ------------------------------------------------------------------ */
 @layer components {
   .card {
-    @apply bg-white rounded-2xl border border-stone-200/70 shadow-[var(--shadow-card)];
+    @apply bg-surface rounded-2xl border border-stone-200/70 shadow-[var(--shadow-card)];
   }
 
   .btn {
@@ -114,10 +255,10 @@
     @apply h-8 px-3 rounded-lg text-xs;
   }
   .btn-primary {
-    @apply bg-brand-600 text-white hover:bg-brand-700 shadow-[var(--shadow-brand)];
+    @apply bg-primary text-white hover:bg-primary-hover shadow-[var(--shadow-brand)];
   }
   .btn-secondary {
-    @apply bg-white text-stone-700 border border-stone-200 hover:bg-stone-50 hover:border-stone-300;
+    @apply bg-surface text-stone-700 border border-stone-200 hover:bg-stone-50 hover:border-stone-300;
   }
   .btn-soft {
     @apply bg-brand-50 text-brand-700 hover:bg-brand-100;
@@ -130,7 +271,7 @@
   }
 
   .field {
-    @apply w-full min-w-0 h-10 px-3.5 rounded-xl border border-stone-200 bg-white text-sm text-stone-800 placeholder:text-stone-400 transition focus:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15;
+    @apply w-full min-w-0 h-10 px-3.5 rounded-xl border border-stone-200 bg-surface text-sm text-stone-800 placeholder:text-stone-400 transition focus:outline-none focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15;
   }
 
   .chip {
@@ -143,11 +284,11 @@
 
   /* Bottom sheet on mobile, centered dialog on larger screens. */
   .overlay {
-    @apply fixed inset-0 z-50 bg-stone-950/40 backdrop-blur-[3px] flex items-end sm:items-center justify-center sm:p-4;
+    @apply fixed inset-0 z-50 bg-black/45 backdrop-blur-[3px] flex items-end sm:items-center justify-center sm:p-4;
     animation: fade-in 0.15s ease-out;
   }
   .sheet {
-    @apply bg-white w-full rounded-t-3xl sm:rounded-2xl shadow-2xl;
+    @apply bg-surface w-full rounded-t-3xl sm:rounded-2xl shadow-2xl;
     animation: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }

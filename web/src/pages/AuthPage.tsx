@@ -59,7 +59,7 @@ export function AuthPage({ status, onAuthenticated }: AuthPageProps) {
   return (
     <div className="relative min-h-dvh flex items-center justify-center p-4 overflow-hidden">
       <div aria-hidden className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[760px] h-[520px] rounded-full bg-brand-200/40 blur-3xl" />
-      <div className="relative w-full max-w-[400px] bg-white/90 backdrop-blur-xl rounded-3xl shadow-[var(--shadow-float)] border border-white overflow-hidden">
+      <div className="relative w-full max-w-[400px] bg-surface/90 backdrop-blur-xl rounded-3xl shadow-[var(--shadow-float)] border border-stone-200/70 overflow-hidden">
         <div className="px-7 pt-8 pb-5 text-center">
           <img
             src="/brand/logo.webp"
@@ -93,7 +93,7 @@ export function AuthPage({ status, onAuthenticated }: AuthPageProps) {
                 setError('')
               }}
               className={`py-2 text-sm font-medium rounded-lg transition cursor-pointer ${
-                mode === 'login' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-500 hover:text-stone-800'
+                mode === 'login' ? 'bg-raised text-stone-900 shadow-xs' : 'text-stone-500 hover:text-stone-800'
               }`}
             >
               登录账号
@@ -105,7 +105,7 @@ export function AuthPage({ status, onAuthenticated }: AuthPageProps) {
                 setError('')
               }}
               className={`py-2 text-sm font-medium rounded-lg transition cursor-pointer ${
-                mode === 'register' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-500 hover:text-stone-800'
+                mode === 'register' ? 'bg-raised text-stone-900 shadow-xs' : 'text-stone-500 hover:text-stone-800'
               }`}
             >
               {needInvite ? '邀请注册' : '注册账号'}

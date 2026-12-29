@@ -58,6 +58,10 @@ func (s *Server) handleCreateDish(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "请填写菜品名称")
 		return
 	}
+	if !validDishSource(req.Source) {
+		writeError(w, http.StatusBadRequest, "菜品来源无效")
+		return
+	}
 	dish, err := s.store.CreateDish(currentUser(r).ID, spaceID, req)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "保存菜品失败")
@@ -85,6 +89,10 @@ func (s *Server) handleUpdateDish(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "请填写菜品名称")
 		return
 	}
+	if !validDishSource(req.Source) {
+		writeError(w, http.StatusBadRequest, "菜品来源无效")
+		return
+	}
 	dish, err := s.store.UpdateDish(spaceID, id, req)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -95,6 +103,11 @@ func (s *Server) handleUpdateDish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"dish": dish})
+}
+
+// validDishSource accepts an empty source: it defaults on create and is left unchanged on update.
+func validDishSource(source string) bool {
+	return source == "" || source == model.DishSourceHomemade || source == model.DishSourceTakeout
 }
 
 func (s *Server) handleDeleteDish(w http.ResponseWriter, r *http.Request) {

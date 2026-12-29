@@ -139,7 +139,7 @@ export function SpacesPage({
     kind === 'global'
       ? 'bg-brand-100 text-brand-700'
       : kind === 'personal'
-      ? 'bg-emerald-100 text-emerald-700'
+      ? 'bg-amber-100 text-amber-700'
       : 'bg-sky-100 text-sky-700'
 
   return (
@@ -266,7 +266,7 @@ export function SpacesPage({
                     <div className="flex items-center gap-2">
                       <h3 className="font-semibold text-stone-900 text-base truncate">{sp.name}</h3>
                       {isCurrent && (
-                        <span className="chip bg-brand-600 text-white shrink-0">
+                        <span className="chip bg-primary text-white shrink-0">
                           <Check className="w-3 h-3" /> 当前
                         </span>
                       )}
@@ -314,7 +314,7 @@ export function SpacesPage({
                       await onSwitchSpace(sp.id)
                       showToast(`已切换到「${sp.name}」，下次进入将默认打开此空间`)
                     }}
-                    className="btn bg-stone-900 hover:bg-stone-800 text-white"
+                    className="btn bg-ink hover:bg-ink/85 text-on-ink"
                   >
                     切换至此空间
                   </button>
@@ -389,7 +389,7 @@ export function SpacesPage({
               <button
                 type="submit"
                 disabled={creating}
-                className="col-span-2 h-11 sm:h-10 px-5 rounded-xl text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50 cursor-pointer"
+                className="col-span-2 h-11 sm:h-10 px-5 rounded-xl text-sm font-semibold bg-primary text-white hover:bg-primary-hover disabled:opacity-50 cursor-pointer"
               >
                 {creating ? '创建中...' : '创建并切换进入'}
               </button>
@@ -442,7 +442,7 @@ export function SpacesPage({
               <button
                 type="submit"
                 disabled={joining}
-                className="col-span-2 h-11 sm:h-10 px-5 rounded-xl text-sm font-semibold bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50 cursor-pointer"
+                className="col-span-2 h-11 sm:h-10 px-5 rounded-xl text-sm font-semibold bg-primary text-white hover:bg-primary-hover disabled:opacity-50 cursor-pointer"
               >
                 {joining ? '加入中...' : '立即加入空间'}
               </button>

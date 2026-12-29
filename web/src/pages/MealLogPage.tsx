@@ -12,6 +12,7 @@ import {
   ALL_MEALS,
   MEAL_LABELS,
   canEditSpace,
+  isTakeout,
   type Dish,
   type MealLog,
   type MealLogInput,
@@ -57,7 +58,7 @@ function LogViewSwitch({ view, onChange }: { view: MealLogView; onChange: (v: Me
     <div role="tablist" className="relative inline-grid grid-cols-2 p-1 rounded-xl bg-stone-200/60">
       <span
         aria-hidden
-        className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-[10px] bg-white shadow-[var(--shadow-card)] transition-transform duration-300 ease-[cubic-bezier(0.22,0.8,0.24,1)]"
+        className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-[10px] bg-raised shadow-[var(--shadow-card)] transition-transform duration-300 ease-[cubic-bezier(0.22,0.8,0.24,1)]"
         style={{ transform: view === 'all' ? 'translateX(100%)' : undefined }}
       />
       {items.map(({ v, label, icon: Icon }) => (
@@ -547,6 +548,7 @@ function MealDayView({
                                   return (
                                     <span key={id} className="chip bg-stone-100 text-stone-600">
                                       {d.name}
+                                      {isTakeout(d) && <span className="text-violet-700">外卖</span>}
                                     </span>
                                   )
                                 })}

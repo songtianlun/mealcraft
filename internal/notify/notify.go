@@ -693,7 +693,7 @@ func planNoticeNote(plan model.MealPlan, now time.Time) string {
 		var names []string
 		for _, it := range plan.Items {
 			if it.DayOfWeek == wd && it.MealType == m {
-				names = append(names, it.DishName)
+				names = append(names, it.Label())
 			}
 		}
 		if len(names) > 0 {

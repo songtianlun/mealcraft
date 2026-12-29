@@ -18,12 +18,14 @@ import {
   X,
 } from 'lucide-react'
 import { api } from '../api/client'
+import { DishOptions, TakeoutTag } from '../components/DishSource'
 import { SharePlanModal, type ShareMode } from '../components/SharePlanModal'
 import {
   ALL_MEALS,
   DAY_LABELS,
   MEAL_LABELS,
   formatQty,
+  isTakeout,
   type Dish,
   type GroceryItem,
   type MealPlan,
@@ -44,17 +46,17 @@ type GroceryFilter = 'all' | 'ingredient' | 'seasoning' | 'todo'
 const CATEGORY_DOT: Record<string, string> = {
   荤菜: 'bg-rose-500',
   素菜: 'bg-emerald-500',
-  半荤半素: 'bg-brand-500',
+  半荤半素: 'bg-amber-500',
   汤羹: 'bg-sky-500',
   主食: 'bg-orange-400',
   凉菜: 'bg-teal-500',
-  早餐: 'bg-yellow-500',
+  早餐: 'bg-indigo-400',
   其他: 'bg-stone-400',
 }
 
 const MEAL_BADGE: Record<MealType, string> = {
-  breakfast: 'bg-yellow-50 text-yellow-800 border-yellow-200/70',
-  lunch: 'bg-brand-50 text-brand-800 border-brand-200/70',
+  breakfast: 'bg-amber-50 text-amber-700 border-amber-200/70',
+  lunch: 'bg-orange-50 text-orange-700 border-orange-200/70',
   dinner: 'bg-indigo-50 text-indigo-700 border-indigo-200/70',
   snack: 'bg-stone-100 text-stone-600 border-stone-200/70',
 }
@@ -203,7 +205,8 @@ export function PlanDetailPage({
     const existingIds = new Set(
       plan.items.filter((i) => i.day_of_week === day && i.meal_type === meal).map((i) => i.dish_id)
     )
-    const candidate = dishes.find((d) => !existingIds.has(d.id)) || dishes[0]
+    const unused = dishes.filter((d) => !existingIds.has(d.id))
+    const candidate = unused.find((d) => !isTakeout(d)) || unused[0] || dishes[0]
     const next: PlanItem[] = [
       ...plan.items,
       {
@@ -325,7 +328,7 @@ export function PlanDetailPage({
             type="button"
             onClick={onBack}
             title="返回规划列表"
-            className="btn-icon w-10 h-10 bg-white border border-stone-200/80 shadow-[var(--shadow-card)] shrink-0"
+            className="btn-icon w-10 h-10 bg-surface border border-stone-200/80 shadow-[var(--shadow-card)] shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
@@ -334,7 +337,7 @@ export function PlanDetailPage({
               <h1 className="text-2xl font-bold text-stone-900 tracking-tight truncate">{plan.title}</h1>
               <span
                 className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
-                  isDraft ? 'bg-brand-100 text-brand-800' : 'bg-emerald-100 text-emerald-800'
+                  isDraft ? 'bg-stone-200 text-stone-600' : 'bg-amber-100 text-amber-800'
                 }`}
               >
                 {isDraft ? (canEdit ? '草稿编辑中' : '草稿') : '已确认'}
@@ -392,7 +395,7 @@ export function PlanDetailPage({
                   type="button"
                   disabled={busy}
                   onClick={handleConfirm}
-                  className="btn bg-emerald-600 text-white hover:bg-emerald-700 shadow-[0_8px_20px_-6px_rgb(5_150_105/0.45)]"
+                  className="btn bg-primary text-white hover:bg-primary-hover"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   确认菜谱
@@ -429,7 +432,7 @@ export function PlanDetailPage({
             <button
               type="button"
               onClick={onBack}
-              className="btn-icon bg-white border border-stone-200/80 shadow-[var(--shadow-card)] shrink-0"
+              className="btn-icon bg-surface border border-stone-200/80 shadow-[var(--shadow-card)] shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
@@ -438,7 +441,7 @@ export function PlanDetailPage({
                 <h1 className="text-lg font-bold text-stone-900 tracking-tight truncate">{plan.title}</h1>
                 <span
                   className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${
-                    isDraft ? 'bg-brand-100 text-brand-800' : 'bg-emerald-100 text-emerald-800'
+                    isDraft ? 'bg-stone-200 text-stone-600' : 'bg-amber-100 text-amber-800'
                   }`}
                 >
                   {isDraft ? '草稿' : '已确认'}
@@ -480,7 +483,7 @@ export function PlanDetailPage({
             onClick={() => setMobileTab('menu')}
             className={`h-9 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
               mobileTab === 'menu'
-                ? 'bg-white text-stone-900 shadow-xs'
+                ? 'bg-raised text-stone-900 shadow-xs'
                 : 'text-stone-600'
             }`}
           >
@@ -493,11 +496,11 @@ export function PlanDetailPage({
             onClick={() => setMobileTab('shopping')}
             className={`h-9 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
               mobileTab === 'shopping'
-                ? 'bg-white text-stone-900 shadow-xs'
+                ? 'bg-raised text-stone-900 shadow-xs'
                 : 'text-stone-600'
             }`}
           >
-            <ShoppingBasket className="w-3.5 h-3.5 text-emerald-600" />
+            <ShoppingBasket className="w-3.5 h-3.5 text-brand-600" />
             采买清单
             <span className="text-[11px] text-stone-400 tabular-nums">
               ({checkedCount}/{groceries.length})
@@ -531,7 +534,7 @@ export function PlanDetailPage({
                 <i className="w-2 h-2 rounded-full bg-emerald-500 inline-block" /> 素
               </span>
               <span className="inline-flex items-center gap-1">
-                <i className="w-2 h-2 rounded-full bg-brand-500 inline-block" /> 半荤
+                <i className="w-2 h-2 rounded-full bg-amber-500 inline-block" /> 半荤
               </span>
               <span className="inline-flex items-center gap-1">
                 <i className="w-2 h-2 rounded-full bg-sky-500 inline-block" /> 汤
@@ -577,13 +580,9 @@ export function PlanDetailPage({
                                     value={item.dish_id}
                                     disabled={busy}
                                     onChange={(e) => handleSwapDish(item, Number(e.target.value))}
-                                    className="flex-1 min-w-0 h-8 text-xs font-medium text-stone-800 bg-stone-50/70 hover:bg-white focus:bg-white border border-stone-200 rounded-lg px-2 focus:outline-none focus:border-brand-500"
+                                    className="flex-1 min-w-0 h-8 text-xs font-medium text-stone-800 bg-stone-50/70 hover:bg-surface focus:bg-surface border border-stone-200 rounded-lg px-2 focus:outline-none focus:border-brand-500"
                                   >
-                                    {dishes.map((d) => (
-                                      <option key={d.id} value={d.id}>
-                                        {d.name}（{d.category}）
-                                      </option>
-                                    ))}
+                                    <DishOptions dishes={dishes} showCategory />
                                   </select>
                                   <select
                                     value={item.servings}
@@ -629,7 +628,7 @@ export function PlanDetailPage({
                                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition cursor-pointer ${
                                         expanded
                                           ? 'bg-brand-50/80 border-brand-300 text-stone-900'
-                                          : 'bg-stone-50/80 border-stone-200/80 text-stone-800 hover:border-brand-300 hover:bg-white'
+                                          : 'bg-stone-50/80 border-stone-200/80 text-stone-800 hover:border-brand-300 hover:bg-surface'
                                       }`}
                                     >
                                       <span
@@ -638,6 +637,7 @@ export function PlanDetailPage({
                                         }`}
                                       />
                                       <span>{item.dish_name}</span>
+                                      {isTakeout(item) && <TakeoutTag shop={item.shop} />}
                                       {item.servings !== 1 && (
                                         <span className="text-[10px] font-semibold text-brand-700 bg-brand-100 px-1 rounded">
                                           ×{item.servings}
@@ -713,7 +713,7 @@ export function PlanDetailPage({
           <div className="px-4 py-3 border-b border-stone-100 shrink-0 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <div className="w-7 h-7 rounded-lg bg-brand-100 text-brand-700 flex items-center justify-center">
                   <ShoppingBasket className="w-4 h-4" />
                 </div>
                 <div>
@@ -727,9 +727,9 @@ export function PlanDetailPage({
                 type="button"
                 onClick={handleCopyShoppingList}
                 disabled={groceries.length === 0}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-stone-900 text-white hover:bg-stone-800 disabled:opacity-40 cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-ink text-on-ink hover:bg-ink/85 disabled:opacity-40 cursor-pointer shrink-0"
               >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? <Check className="w-3.5 h-3.5 text-amber-400" /> : <Copy className="w-3.5 h-3.5" />}
                 {copied ? '已复制' : '复制'}
               </button>
             </div>
@@ -737,7 +737,7 @@ export function PlanDetailPage({
             {groceries.length > 0 && (
               <div className="h-1 bg-stone-100 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-emerald-500 transition-all duration-300"
+                  className="h-full bg-brand-500 transition-all duration-300"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
@@ -777,8 +777,8 @@ export function PlanDetailPage({
                   onClick={() => setMobileDayFilter('all')}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium shrink-0 transition cursor-pointer ${
                     mobileDayFilter === 'all'
-                      ? 'bg-stone-900 text-white'
-                      : 'bg-white border border-stone-200 text-stone-600'
+                      ? 'bg-ink text-on-ink'
+                      : 'bg-surface border border-stone-200 text-stone-600'
                   }`}
                 >
                   全部 ({groupedByDay.length}天)
@@ -790,8 +790,8 @@ export function PlanDetailPage({
                     onClick={() => setMobileDayFilter(day)}
                     className={`px-3 py-1.5 rounded-full text-xs font-medium shrink-0 transition cursor-pointer ${
                       mobileDayFilter === day
-                        ? 'bg-brand-600 text-white'
-                        : 'bg-white border border-stone-200 text-stone-600'
+                        ? 'bg-primary text-white'
+                        : 'bg-surface border border-stone-200 text-stone-600'
                     }`}
                   >
                     {DAY_LABELS[day]}
@@ -863,11 +863,7 @@ export function PlanDetailPage({
                                     onChange={(e) => handleSwapDish(item, Number(e.target.value))}
                                     className="flex-1 min-w-0 h-9 text-xs font-medium text-stone-800 bg-stone-50 border border-stone-200 rounded-xl px-2.5 focus:outline-none focus:border-brand-500"
                                   >
-                                    {dishes.map((d) => (
-                                      <option key={d.id} value={d.id}>
-                                        {d.name}
-                                      </option>
-                                    ))}
+                                    <DishOptions dishes={dishes} />
                                   </select>
                                   <select
                                     value={item.servings}
@@ -919,6 +915,7 @@ export function PlanDetailPage({
                                         <span className="text-sm font-medium text-stone-900 truncate">
                                           {item.dish_name}
                                         </span>
+                                        {isTakeout(item) && <TakeoutTag shop={item.shop} className="min-w-0" />}
                                       </div>
                                       <div className="flex items-center gap-1.5 shrink-0">
                                         <span className="text-[10px] text-stone-400">
@@ -971,12 +968,12 @@ export function PlanDetailPage({
                 <span className="font-semibold text-stone-800">
                   已备齐 {checkedCount} / {groceries.length} 项
                 </span>
-                <span className="text-emerald-700 font-semibold tabular-nums">{progressPct}%</span>
+                <span className="text-brand-700 font-semibold tabular-nums">{progressPct}%</span>
               </div>
               {groceries.length > 0 && (
                 <div className="h-1.5 bg-stone-100 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-emerald-500 transition-all duration-300"
+                    className="h-full bg-brand-500 transition-all duration-300"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
@@ -1004,7 +1001,7 @@ export function PlanDetailPage({
       </div>
 
       {/* ==================== MOBILE STICKY BOTTOM ACTION BAR ==================== */}
-      <div className="md:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-3 py-2 shadow-[0_-4px_14px_rgba(0,0,0,0.05)]">
+      <div className="md:hidden fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 bg-surface/95 backdrop-blur-md border-t border-stone-200/90 px-3 py-2 shadow-[0_-4px_14px_rgba(0,0,0,0.05)]">
         <div className="max-w-lg mx-auto flex items-center gap-2">
           {editableDraft ? (
             <>
@@ -1021,7 +1018,7 @@ export function PlanDetailPage({
                 type="button"
                 disabled={busy}
                 onClick={handleConfirm}
-                className="flex-1 h-10 px-4 rounded-xl text-sm font-semibold bg-emerald-600 text-white active:bg-emerald-700 shadow-sm disabled:opacity-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="flex-1 h-10 px-4 rounded-xl text-sm font-semibold bg-primary text-white active:bg-primary-hover shadow-sm disabled:opacity-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 确认菜谱
@@ -1069,9 +1066,9 @@ export function PlanDetailPage({
                 type="button"
                 onClick={handleCopyShoppingList}
                 disabled={groceries.length === 0}
-                className="flex-1 h-10 px-4 rounded-xl text-sm font-semibold bg-stone-900 text-white active:bg-stone-800 disabled:opacity-40 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="flex-1 h-10 px-4 rounded-xl text-sm font-semibold bg-ink text-on-ink active:bg-ink/85 disabled:opacity-40 inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                {copied ? <Check className="w-4 h-4 text-amber-400" /> : <Copy className="w-4 h-4" />}
                 {copied ? '已复制清单' : '复制采买清单'}
               </button>
             </>
@@ -1120,7 +1117,7 @@ function GroceryFilterTabs({
           type="button"
           onClick={() => onChange(t.key)}
           className={`py-1.5 rounded-lg text-[11px] font-medium transition cursor-pointer tabular-nums ${
-            filter === t.key ? 'bg-white text-stone-900 shadow-2xs' : 'text-stone-500 hover:text-stone-800'
+            filter === t.key ? 'bg-raised text-stone-900 shadow-2xs' : 'text-stone-500 hover:text-stone-800'
           }`}
         >
           {t.label} {t.count}
@@ -1158,7 +1155,7 @@ function CompactGroceryList({
         const expanded = !!expandedKeys[item.key]
         const qtyText = item.totals.map((t) => formatQty(t.quantity, t.unit)).join(' + ')
         return (
-          <div key={item.key} className={item.checked ? 'bg-stone-50/70' : 'bg-white'}>
+          <div key={item.key} className={item.checked ? 'bg-stone-50/70' : 'bg-surface'}>
             <div
               className={`px-3.5 flex items-center gap-2.5 ${
                 mobile ? 'py-2.5 min-h-[44px]' : 'py-2 min-h-[38px]'
@@ -1172,8 +1169,8 @@ function CompactGroceryList({
                   mobile ? 'w-5 h-5' : 'w-4 h-4'
                 } ${canEdit ? 'cursor-pointer' : 'cursor-default opacity-70'} ${
                   item.checked
-                    ? 'bg-emerald-600 border-emerald-600 text-white'
-                    : 'border-stone-300 hover:border-brand-500 bg-white'
+                    ? 'bg-primary border-primary text-white'
+                    : 'border-stone-300 hover:border-brand-500 bg-surface'
                 }`}
               >
                 {item.checked && <Check className={mobile ? 'w-3.5 h-3.5' : 'w-3 h-3'} />}
@@ -1190,7 +1187,7 @@ function CompactGroceryList({
                 <span
                   className={`text-[10px] px-1.5 py-0.2 rounded shrink-0 ${
                     item.kind === 'ingredient'
-                      ? 'bg-emerald-50 text-emerald-700'
+                      ? 'bg-orange-50 text-orange-700'
                       : 'bg-brand-50 text-brand-800'
                   }`}
                 >
@@ -1207,7 +1204,7 @@ function CompactGroceryList({
 
               <span
                 className={`text-xs sm:text-sm font-semibold tabular-nums shrink-0 ${
-                  item.checked ? 'text-stone-400' : 'text-brand-700'
+                  item.checked ? 'text-stone-400' : 'text-stone-700'
                 }`}
               >
                 {qtyText}

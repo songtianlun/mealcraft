@@ -8,10 +8,10 @@ const AVATAR_TONES = [
   'bg-orange-100 text-orange-700 ring-orange-200/70',
   'bg-rose-100 text-rose-700 ring-rose-200/70',
   'bg-amber-100 text-amber-800 ring-amber-200/70',
-  'bg-emerald-100 text-emerald-700 ring-emerald-200/70',
+  'bg-indigo-100 text-indigo-700 ring-indigo-200/70',
   'bg-sky-100 text-sky-700 ring-sky-200/70',
   'bg-violet-100 text-violet-700 ring-violet-200/70',
-  'bg-teal-100 text-teal-700 ring-teal-200/70',
+  'bg-red-100 text-red-700 ring-red-200/70',
   'bg-pink-100 text-pink-700 ring-pink-200/70',
 ]
 
@@ -88,7 +88,7 @@ export function LogAttribution({
             name={editor}
             seed={log.updated_by}
             size="xs"
-            className="-ml-1 ring-2 ring-white"
+            className="-ml-1 ring-2 ring-surface"
           />
         )}
       </span>
@@ -176,7 +176,7 @@ export function DinerTag({
       <div className="flex items-center gap-2.5 text-sm">
         <span className="flex -space-x-1.5 shrink-0">
           {diners.slice(0, 5).map((d) => (
-            <MemberAvatar key={d.user_id} name={d.name} seed={d.user_id} size="md" className="ring-2 ring-white" />
+            <MemberAvatar key={d.user_id} name={d.name} seed={d.user_id} size="md" className="ring-2 ring-surface" />
           ))}
         </span>
         <div className="min-w-0 text-stone-800">
@@ -208,7 +208,7 @@ export function DinerTag({
       ) : (
         <span className="flex -space-x-1 shrink-0">
           {diners.slice(0, 3).map((d) => (
-            <MemberAvatar key={d.user_id} name={d.name} seed={d.user_id} size="xs" className="ring-1 ring-white" />
+            <MemberAvatar key={d.user_id} name={d.name} seed={d.user_id} size="xs" className="ring-1 ring-surface" />
           ))}
         </span>
       )}

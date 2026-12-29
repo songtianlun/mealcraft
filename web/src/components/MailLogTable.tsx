@@ -5,7 +5,7 @@ import { MAIL_KIND_LABELS, MAIL_STATUS_LABELS, type MailKind, type MailLog, type
 const PAGE_SIZE = 20
 
 const STATUS_STYLE: Record<MailStatus, { cls: string; icon: typeof CheckCircle2 }> = {
-  success: { cls: 'bg-emerald-50 text-emerald-700', icon: CheckCircle2 },
+  success: { cls: 'bg-amber-50 text-amber-700', icon: CheckCircle2 },
   failed: { cls: 'bg-red-50 text-red-700', icon: AlertCircle },
   skipped: { cls: 'bg-stone-100 text-stone-600', icon: MinusCircle },
 }
@@ -122,7 +122,7 @@ export function MailLogTable({ title = '发送记录', showSpace, kinds, load, r
       ) : (
         <div className="border border-stone-200/80 rounded-xl overflow-hidden divide-y divide-stone-100">
           {logs.map((l) => (
-            <div key={l.id} className="px-4 py-3 bg-white flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-4">
+            <div key={l.id} className="px-4 py-3 bg-surface flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-4">
               <div className="flex items-center gap-2 sm:w-40 shrink-0 text-xs text-stone-500 tabular-nums">
                 <Clock className="w-3.5 h-3.5 text-stone-400" />
                 {formatDateTime(l.created_at)}

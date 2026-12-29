@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import {
   CalendarDays,
   Check,
@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react'
 import { api } from '../api/client'
+import { ThemeSwitch } from './ThemeSwitch'
 import {
   SPACE_KIND_LABELS,
   SPACE_ROLE_LABELS,
@@ -54,7 +55,7 @@ function SpaceIcon({ kind, className = 'w-4 h-4' }: { kind?: Space['kind']; clas
 
 const SPACE_TINT: Record<Space['kind'], string> = {
   global: 'bg-brand-100 text-brand-700',
-  personal: 'bg-emerald-100 text-emerald-700',
+  personal: 'bg-amber-100 text-amber-700',
   custom: 'bg-sky-100 text-sky-700',
 }
 
@@ -91,10 +92,14 @@ export function Layout({
     { tab: 'planner', label: '菜谱规划', short: '规划', icon: CalendarDays },
     { tab: 'dishes', label: '菜品库', short: '菜品', icon: ChefHat },
     { tab: 'spaces', label: '家庭空间', short: '家庭', icon: Home, badge: pendingInviteCount },
+  ]
+  // Settings-like pages: a separate sidebar group on desktop, the account menu on phones,
+  // so the bottom tab bar keeps four roomy targets.
+  const settingItems: NavItem[] = [
     { tab: 'notifications', label: '定时邮件', short: '邮件', icon: MailCheck },
   ]
   if (user.role === 'admin') {
-    navItems.push({ tab: 'admin', label: '系统管理', short: '管理', icon: ShieldCheck })
+    settingItems.push({ tab: 'admin', label: '系统管理', short: '管理', icon: ShieldCheck })
   }
 
   async function handleChangePassword(e: React.FormEvent) {
@@ -141,7 +146,7 @@ export function Layout({
 
   const avatar = (size: string) => (
     <span
-      className={`${size} rounded-full bg-gradient-to-br from-brand-400 to-brand-600 text-white font-semibold flex items-center justify-center shrink-0`}
+      className={`${size} rounded-full bg-primary text-white font-semibold flex items-center justify-center shrink-0`}
     >
       {initial}
     </span>
@@ -150,7 +155,7 @@ export function Layout({
   const accountMenu = showAccountMenu && (
     <>
       <div className="fixed inset-0 z-40" onClick={() => setShowAccountMenu(false)} />
-      <div className="absolute z-50 w-60 bg-white rounded-2xl shadow-[var(--shadow-float)] border border-stone-200/80 p-1.5 animate-pop-in right-0 top-full mt-2 lg:right-auto lg:left-0 lg:top-auto lg:bottom-full lg:mt-0 lg:mb-2">
+      <div className="absolute z-50 w-60 bg-surface rounded-2xl shadow-[var(--shadow-float)] border border-stone-200/80 p-1.5 animate-pop-in right-0 top-full mt-2 lg:right-auto lg:left-0 lg:top-auto lg:bottom-full lg:mt-0 lg:mb-2">
         <div className="px-3 py-2.5 flex items-center gap-2.5">
           {avatar('w-9 h-9 text-sm')}
           <div className="min-w-0">
@@ -160,6 +165,9 @@ export function Layout({
               {user.role === 'admin' && ' · 管理员'}
             </div>
           </div>
+        </div>
+        <div className="px-1.5 pb-1.5">
+          <ThemeSwitch />
         </div>
         <div className="h-px bg-stone-100 my-1" />
         <button
@@ -171,9 +179,22 @@ export function Layout({
           className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-stone-700 hover:bg-stone-100 cursor-pointer"
         >
           <MailCheck className="w-4 h-4 text-stone-400" />
-          <span className="flex-1 text-left">通知邮箱</span>
+          <span className="flex-1 text-left">定时邮件</span>
           <span className="text-xs text-stone-400 truncate max-w-28">{user.email || '未设置'}</span>
         </button>
+        {user.role === 'admin' && (
+          <button
+            type="button"
+            onClick={() => {
+              setShowAccountMenu(false)
+              onSelectTab('admin')
+            }}
+            className="lg:hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-stone-700 hover:bg-stone-100 cursor-pointer"
+          >
+            <ShieldCheck className="w-4 h-4 text-stone-400" />
+            系统管理
+          </button>
+        )}
         <button
           type="button"
           onClick={openPasswordModal}
@@ -200,7 +221,7 @@ export function Layout({
   return (
     <div className="min-h-dvh">
       {/* ---------- Desktop sidebar ---------- */}
-      <aside className="hidden lg:flex fixed inset-y-0 left-0 z-30 w-64 flex-col border-r border-stone-200/70 bg-white/60 backdrop-blur-xl">
+      <aside className="hidden lg:flex fixed inset-y-0 left-0 z-30 w-64 flex-col border-r border-stone-200/70 bg-surface/60 backdrop-blur-xl">
         <button
           type="button"
           onClick={() => onSelectTab('logs')}
@@ -221,7 +242,7 @@ export function Layout({
             <button
               type="button"
               onClick={() => setShowSpaceSwitcher(true)}
-              className="w-full flex items-center gap-2.5 p-2 rounded-xl bg-white border border-stone-200/80 shadow-[var(--shadow-card)] hover:border-stone-300 transition cursor-pointer text-left"
+              className="w-full flex items-center gap-2.5 p-2 rounded-xl bg-surface border border-stone-200/80 shadow-[var(--shadow-card)] hover:border-stone-300 transition cursor-pointer text-left"
             >
               <span
                 className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${spaceTint(
@@ -244,12 +265,13 @@ export function Layout({
         )}
 
         <nav aria-label="主导航" className="flex-1 overflow-y-auto px-3 py-2 space-y-0.5">
-          {navItems.map((item) => {
+          {[...navItems, ...settingItems].map((item) => {
             const Icon = item.icon
             const active = activeTab === item.tab
             return (
+              <Fragment key={item.tab}>
+              {item === settingItems[0] && <div className="section-label px-3 pt-5 pb-1.5">设置</div>}
               <button
-                key={item.tab}
                 type="button"
                 onClick={() => onSelectTab(item.tab)}
                 aria-current={active ? 'page' : undefined}
@@ -267,6 +289,7 @@ export function Layout({
                   </span>
                 ) : null}
               </button>
+              </Fragment>
             )
           })}
         </nav>
@@ -314,7 +337,7 @@ export function Layout({
               <button
                 type="button"
                 onClick={() => setShowSpaceSwitcher(true)}
-                className="flex items-center gap-1.5 min-w-0 h-8 pl-1 pr-2 rounded-full bg-white border border-stone-200/80 shadow-[var(--shadow-card)] cursor-pointer"
+                className="flex items-center gap-1.5 min-w-0 h-8 pl-1 pr-2 rounded-full bg-surface border border-stone-200/80 shadow-[var(--shadow-card)] cursor-pointer"
               >
                 <span
                   className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${spaceTint(
@@ -339,7 +362,7 @@ export function Layout({
               type="button"
               onClick={() => setShowAccountMenu((v) => !v)}
               aria-label="账户菜单"
-              className="rounded-full cursor-pointer ring-2 ring-white shadow-sm"
+              className="rounded-full cursor-pointer ring-2 ring-surface shadow-sm"
             >
               {avatar('w-8 h-8 text-sm')}
             </button>
@@ -358,7 +381,7 @@ export function Layout({
       {/* ---------- Mobile bottom tab bar ---------- */}
       <nav
         aria-label="主导航"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/90 backdrop-blur-xl border-t border-stone-200/70 pb-[env(safe-area-inset-bottom)]"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/90 backdrop-blur-xl border-t border-stone-200/70 pb-[env(safe-area-inset-bottom)]"
       >
         <div
           className="grid h-16 max-w-lg mx-auto"
@@ -385,7 +408,7 @@ export function Layout({
                 <span className="relative">
                   <Icon className="w-[22px] h-[22px]" strokeWidth={active ? 2.2 : 1.8} />
                   {item.badge ? (
-                    <span className="absolute -top-1 -right-2 min-w-4 h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white">
+                    <span className="absolute -top-1 -right-2 min-w-4 h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-surface">
                       {item.badge}
                     </span>
                   ) : null}
@@ -458,7 +481,7 @@ export function Layout({
                     {switchingId === sp.id ? (
                       <span className="w-5 h-5 rounded-full border-2 border-stone-200 border-t-brand-500 animate-spin shrink-0" />
                     ) : isActive ? (
-                      <span className="w-6 h-6 rounded-full bg-brand-600 text-white flex items-center justify-center shrink-0">
+                      <span className="w-6 h-6 rounded-full bg-primary text-white flex items-center justify-center shrink-0">
                         <Check className="w-3.5 h-3.5" />
                       </span>
                     ) : null}
@@ -532,7 +555,7 @@ export function Layout({
                 />
               </label>
               {pwdErr && <p className="text-sm text-red-600">{pwdErr}</p>}
-              {pwdMsg && <p className="text-sm text-emerald-700">{pwdMsg}</p>}
+              {pwdMsg && <p className="text-sm text-amber-700">{pwdMsg}</p>}
               <div className="grid grid-cols-2 gap-2 pt-2">
                 <button type="button" onClick={() => setShowPwdModal(false)} className="btn btn-secondary">
                   取消

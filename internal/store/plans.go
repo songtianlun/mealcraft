@@ -281,7 +281,7 @@ func (s *Store) SetGroceryCheck(spaceID, planID int64, itemKey string, checked b
 
 func (s *Store) loadPlanItems(planID int64) ([]model.PlanItem, error) {
 	rows, err := s.db.Query(
-		`SELECT mpi.id, mpi.plan_id, mpi.day_of_week, mpi.meal_type, mpi.dish_id, d.name, d.category, mpi.servings, mpi.position
+		`SELECT mpi.id, mpi.plan_id, mpi.day_of_week, mpi.meal_type, mpi.dish_id, d.name, d.category, d.source, d.shop, mpi.servings, mpi.position
 		 FROM meal_plan_items mpi
 		 JOIN dishes d ON d.id = mpi.dish_id
 		 WHERE mpi.plan_id = ?
@@ -305,7 +305,7 @@ func (s *Store) loadPlanItems(planID int64) ([]model.PlanItem, error) {
 	dishIDs := make(map[int64]bool)
 	for rows.Next() {
 		var it model.PlanItem
-		if err := rows.Scan(&it.ID, &it.PlanID, &it.DayOfWeek, &it.MealType, &it.DishID, &it.DishName, &it.Category, &it.Servings, &it.Position); err != nil {
+		if err := rows.Scan(&it.ID, &it.PlanID, &it.DayOfWeek, &it.MealType, &it.DishID, &it.DishName, &it.Category, &it.Source, &it.Shop, &it.Servings, &it.Position); err != nil {
 			return nil, err
 		}
 		items = append(items, it)

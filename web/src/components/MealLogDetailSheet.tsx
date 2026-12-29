@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { CalendarDays, Clock, Edit3, Trash2, X } from 'lucide-react'
-import { MEAL_LABELS, type Dish, type MealLog } from '../types'
+import { MEAL_LABELS, isTakeout, type Dish, type MealLog } from '../types'
 import { formatMonthDayWeek, relativeDayLabel } from '../utils/date'
 import { MEAL_META } from '../utils/mealMeta'
 import type { DinerMember } from '../utils/diners'
@@ -84,6 +84,7 @@ export function MealLogDetailSheet({
                 return (
                   <span key={id} className={`chip text-xs px-2.5 py-1 rounded-lg ${meta.tint} ${meta.text}`}>
                     {d.name}
+                    {isTakeout(d) && <span className="text-violet-700">外卖{d.shop && ` · ${d.shop}`}</span>}
                   </span>
                 )
               })}

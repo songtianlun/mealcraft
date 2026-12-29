@@ -13,7 +13,7 @@ export function PhotoLightbox({ url, alt = '餐食照片大图', onClose }: { ur
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[70] bg-stone-950/85 backdrop-blur-xs flex items-center justify-center p-4 cursor-zoom-out animate-[fade-in_0.15s_ease-out]"
+      className="fixed inset-0 z-[70] bg-black/85 backdrop-blur-xs flex items-center justify-center p-4 cursor-zoom-out animate-[fade-in_0.15s_ease-out]"
     >
       <button
         type="button"

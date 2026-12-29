@@ -9,7 +9,7 @@ import { MailPoliciesPage } from './pages/MailPoliciesPage'
 import { MealLogPage, getTodayString, type MealLogView } from './pages/MealLogPage'
 import { PlannerPage } from './pages/PlannerPage'
 import { SpacesPage } from './pages/SpacesPage'
-import type { AuthStatus, Space, SpaceInvitation, User } from './types'
+import { isTakeout, type AuthStatus, type Space, type SpaceInvitation, type User } from './types'
 
 const PENDING_SPACE_INVITE_KEY = 'mealcraft_pending_space_invite'
 
@@ -107,7 +107,8 @@ export default function App() {
   const refreshDishCount = useCallback(async () => {
     try {
       const res = await api.listDishes()
-      setDishCount(res.dishes?.length || 0)
+      // Only home-cooked dishes can be auto-planned.
+      setDishCount((res.dishes || []).filter((d) => !isTakeout(d)).length)
     } catch {
       setDishCount(0)
     }

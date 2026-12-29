@@ -302,6 +302,12 @@ CREATE INDEX IF NOT EXISTS idx_mail_logs_dedupe ON mail_logs(dedupe_key);
 	if err := s.ensureColumn("dishes", "image_url", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
+	if err := s.ensureColumn("dishes", "source", "TEXT NOT NULL DEFAULT 'homemade'"); err != nil {
+		return err
+	}
+	if err := s.ensureColumn("dishes", "shop", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return err
+	}
 	if err := s.ensureColumn("users", "email", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}

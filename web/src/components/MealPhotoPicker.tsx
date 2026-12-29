@@ -47,7 +47,7 @@ export function MealPhotoPicker({
   }
 
   const pill =
-    'h-9 px-3 rounded-full bg-stone-900/65 hover:bg-stone-900/80 text-white text-xs font-semibold items-center gap-1.5 backdrop-blur-sm transition cursor-pointer disabled:opacity-60'
+    'h-9 px-3 rounded-full bg-black/65 hover:bg-black/80 text-white text-xs font-semibold items-center gap-1.5 backdrop-blur-sm transition cursor-pointer disabled:opacity-60'
 
   return (
     <div>
@@ -66,7 +66,7 @@ export function MealPhotoPicker({
           <button
             type="button"
             onClick={() => cameraRef.current?.click()}
-            className="hidden pointer-coarse:flex h-40 rounded-2xl bg-brand-600 active:bg-brand-700 text-white flex-col items-center justify-center gap-2.5 transition cursor-pointer"
+            className="hidden pointer-coarse:flex h-40 rounded-2xl bg-primary active:bg-primary-hover text-white flex-col items-center justify-center gap-2.5 transition cursor-pointer"
           >
             <Camera className="w-9 h-9" strokeWidth={1.75} />
             <span className="text-[15px] font-semibold">拍照</span>
@@ -96,20 +96,20 @@ export function MealPhotoPicker({
                   onClick={() => onRemove(url)}
                   title="移除照片"
                   aria-label={`移除照片 ${i + 1}`}
-                  className={`absolute rounded-full bg-stone-900/65 hover:bg-red-600 text-white flex items-center justify-center cursor-pointer ${
+                  className={`absolute rounded-full bg-black/65 hover:bg-danger text-white flex items-center justify-center cursor-pointer ${
                     i === 0 ? 'top-2.5 right-2.5 w-9 h-9' : 'top-1 right-1 w-7 h-7'
                   }`}
                 >
                   <X className={i === 0 ? 'w-4 h-4' : 'w-3.5 h-3.5'} />
                 </button>
               ) : (
-                <div className="absolute inset-0 bg-stone-900/35 text-white flex items-center justify-center">
+                <div className="absolute inset-0 bg-black/35 text-white flex items-center justify-center">
                   <Loader2 className={`animate-spin ${i === 0 ? 'w-8 h-8' : 'w-5 h-5'}`} />
                 </div>
               )}
               {i === 0 && (
                 <div className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-2">
-                  <span className="h-7 px-2.5 rounded-full bg-stone-900/65 text-white text-xs font-medium tabular-nums inline-flex items-center">
+                  <span className="h-7 px-2.5 rounded-full bg-black/65 text-white text-xs font-medium tabular-nums inline-flex items-center">
                     {items.length}/{MAX_MEAL_PHOTOS}
                   </span>
                   {canAdd && (

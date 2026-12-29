@@ -2,8 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, Check, Clock, Plus, Sparkles, Users, Utensils, X } from 'lucide-react'
 import {
   ALL_MEALS,
+  DISH_SOURCE_LABELS,
   MEAL_LABELS,
+  isTakeout,
   type Dish,
+  type DishSource,
   type EatenAtSource,
   type MealLog,
   type MealLogInput,
@@ -74,6 +77,7 @@ export function MealLogModal({
   const [notes, setNotes] = useState(initial?.notes || '')
   const [images, setImages] = useState<string[]>(initial?.images || [])
   const [dishSearch, setDishSearch] = useState('')
+  const [sourceFilter, setSourceFilter] = useState<'all' | DishSource>('all')
   const [pendingPhotos, setPendingPhotos] = useState<string[]>([])
   const uploading = pendingPhotos.length > 0
   // Uploaded URL -> local object URL, so fresh photos keep showing without a re-download.
@@ -83,11 +87,12 @@ export function MealLogModal({
 
   const filteredDishes = useMemo(() => {
     const q = dishSearch.trim().toLowerCase()
-    const list = q
-      ? dishes.filter((d) => d.name.toLowerCase().includes(q) || d.category.toLowerCase().includes(q))
-      : dishes
-    return list.slice(0, 24)
-  }, [dishes, dishSearch])
+    return dishes
+      .filter((d) => sourceFilter === 'all' || isTakeout(d) === (sourceFilter === 'takeout'))
+      .filter((d) => !q || [d.name, d.category, d.shop].some((t) => t.toLowerCase().includes(q)))
+      .slice(0, 24)
+  }, [dishes, dishSearch, sourceFilter])
+  const mixedSources = dishes.some(isTakeout) && !dishes.every(isTakeout)
 
   function togglePickDish(dish: Dish) {
     const exists = dishIds.includes(dish.id)
@@ -277,7 +282,7 @@ export function MealLogModal({
                     onClick={() => setMealType(m)}
                     className={`h-10 rounded-xl text-sm font-semibold transition cursor-pointer ${
                       active
-                        ? 'bg-brand-600 text-white shadow-xs'
+                        ? 'bg-primary text-white shadow-xs'
                         : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
                     }`}
                   >
@@ -302,7 +307,7 @@ export function MealLogModal({
                   aria-pressed={family}
                   className={`h-8 pl-2 pr-3 rounded-full text-[13px] font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${
                     family
-                      ? 'bg-brand-600 text-white shadow-xs'
+                      ? 'bg-primary text-white shadow-xs'
                       : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
                   }`}
                 >
@@ -321,7 +326,7 @@ export function MealLogModal({
                       className={`h-8 pl-1 pr-3 rounded-full text-[13px] font-medium inline-flex items-center gap-1.5 border transition cursor-pointer ${
                         on
                           ? 'bg-brand-50 border-brand-300 text-brand-800'
-                          : 'bg-white border-stone-200 text-stone-500 hover:border-stone-300'
+                          : 'bg-surface border-stone-200 text-stone-500 hover:border-stone-300'
                       }`}
                     >
                       <MemberAvatar name={m.name} seed={m.id} size="sm" className={on ? '' : 'opacity-50'} />
@@ -354,7 +359,7 @@ export function MealLogModal({
               }`}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full h-11 px-3.5 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500"
+              className="w-full h-11 px-3.5 rounded-xl border border-stone-300 text-sm bg-surface focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500"
             />
           </div>
 
@@ -370,7 +375,7 @@ export function MealLogModal({
                   setLogDate(e.target.value)
                   setTimeSource('manual')
                 }}
-                className="w-full h-10 px-3 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:border-brand-500"
+                className="w-full h-10 px-3 rounded-xl border border-stone-300 text-sm bg-surface focus:outline-none focus:border-brand-500"
               />
             </div>
             <div>
@@ -385,7 +390,7 @@ export function MealLogModal({
                   setEatenAt(e.target.value)
                   setTimeSource('manual')
                 }}
-                className="w-full h-10 px-3 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:border-brand-500"
+                className="w-full h-10 px-3 rounded-xl border border-stone-300 text-sm bg-surface focus:outline-none focus:border-brand-500"
               />
             </div>
             {timeSource === 'photo' && (
@@ -405,7 +410,7 @@ export function MealLogModal({
               placeholder="比如：自己做的少油版、外食地点、今天吃得很满足..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-sm bg-white focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500"
+              className="w-full px-3.5 py-2 rounded-xl border border-stone-300 text-sm bg-surface focus:outline-none focus:ring-4 focus:ring-brand-500/15 focus:border-brand-500"
             />
           </div>
 
@@ -440,10 +445,27 @@ export function MealLogModal({
                     placeholder="筛选菜名..."
                     value={dishSearch}
                     onChange={(e) => setDishSearch(e.target.value)}
-                    className="w-28 h-7 px-2 text-xs rounded-lg border border-stone-200 bg-stone-50 focus:bg-white focus:outline-none focus:border-brand-400"
+                    className="w-28 h-7 px-2 text-xs rounded-lg border border-stone-200 bg-stone-50 focus:bg-surface focus:outline-none focus:border-brand-400"
                   />
                 )}
               </div>
+              {mixedSources && (
+                <div className="inline-flex gap-1 p-0.5 rounded-xl bg-stone-100">
+                  {(['all', 'homemade', 'takeout'] as const).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setSourceFilter(s)}
+                      aria-pressed={sourceFilter === s}
+                      className={`h-7 px-3 rounded-lg text-xs font-medium transition cursor-pointer ${
+                        sourceFilter === s ? 'bg-raised text-stone-900 shadow-2xs' : 'text-stone-500 hover:text-stone-800'
+                      }`}
+                    >
+                      {s === 'all' ? '全部' : DISH_SOURCE_LABELS[s]}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="flex flex-wrap gap-1.5">
                 {filteredDishes.map((d) => {
                   const picked = dishIds.includes(d.id)
@@ -454,12 +476,15 @@ export function MealLogModal({
                       onClick={() => togglePickDish(d)}
                       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
                         picked
-                          ? 'bg-brand-600 text-white shadow-2xs'
+                          ? 'bg-primary text-white shadow-2xs'
                           : 'bg-stone-100 text-stone-700 hover:bg-brand-50 hover:text-brand-800'
                       }`}
                     >
                       {picked ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3 opacity-60" />}
                       {d.name}
+                      {isTakeout(d) && (
+                        <span className={picked ? 'text-white/75' : 'text-violet-700'}>外卖</span>
+                      )}
                     </button>
                   )
                 })}
@@ -476,7 +501,7 @@ export function MealLogModal({
         )}
 
         {/* Fixed Footer */}
-        <div className="px-5 pt-3 pb-[calc(0.85rem+env(safe-area-inset-bottom))] sm:py-3.5 border-t border-stone-100 bg-white shrink-0 grid grid-cols-3 sm:flex sm:justify-end gap-2">
+        <div className="px-5 pt-3 pb-[calc(0.85rem+env(safe-area-inset-bottom))] sm:py-3.5 border-t border-stone-100 bg-surface shrink-0 grid grid-cols-3 sm:flex sm:justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
@@ -487,7 +512,7 @@ export function MealLogModal({
           <button
             type="submit"
             disabled={saving || uploading}
-            className="col-span-2 h-11 sm:h-10 px-6 rounded-xl text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-xs disabled:opacity-50 cursor-pointer"
+            className="col-span-2 h-11 sm:h-10 px-6 rounded-xl text-sm font-semibold bg-primary hover:bg-primary-hover text-white shadow-xs disabled:opacity-50 cursor-pointer"
           >
             {saving ? '保存中...' : uploading ? '照片上传中...' : '保存记录'}
           </button>

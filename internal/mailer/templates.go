@@ -34,12 +34,12 @@ func BuildTestEmail(to, siteURL string) Message {
 	linkHTML := ""
 	if siteURL != "" {
 		escURL := html.EscapeString(siteURL)
-		linkHTML = fmt.Sprintf(`<p style="margin:20px 0 0;"><a href="%s" style="display:inline-block;background:#d97706;color:#ffffff;text-decoration:none;padding:10px 20px;border-radius:10px;font-weight:600;font-size:14px;">打开 MealCraft</a></p>`, escURL)
+		linkHTML = fmt.Sprintf(`<p style="margin:20px 0 0;"><a href="%s" style="display:inline-block;background:#cc5230;color:#ffffff;text-decoration:none;padding:10px 20px;border-radius:10px;font-weight:600;font-size:14px;">打开 MealCraft</a></p>`, escURL)
 	}
 	body := fmt.Sprintf(`<!doctype html>
-<html><body style="margin:0;padding:24px;background:#faf8f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;color:#292524;">
+<html><body style="margin:0;padding:24px;background:#faf7f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;color:#292524;">
   <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e7e5e4;border-radius:18px;overflow:hidden;">
-    <div style="background:#d97706;padding:20px 24px;color:#ffffff;">
+    <div style="background:#cc5230;padding:20px 24px;color:#ffffff;">
       <div style="font-size:18px;font-weight:700;letter-spacing:0.2px;">MealCraft</div>
       <div style="font-size:12px;opacity:0.9;margin-top:2px;">日常菜谱规划与采买清单</div>
     </div>
@@ -95,9 +95,9 @@ func BuildInviteEmail(to, inviterName string, inv model.InviteCode, siteURL stri
 	}
 
 	body := fmt.Sprintf(`<!doctype html>
-<html><body style="margin:0;padding:24px;background:#faf8f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;color:#292524;">
+<html><body style="margin:0;padding:24px;background:#faf7f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;color:#292524;">
   <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e7e5e4;border-radius:18px;overflow:hidden;">
-    <div style="background:#d97706;padding:22px 24px;color:#ffffff;">
+    <div style="background:#cc5230;padding:22px 24px;color:#ffffff;">
       <div style="font-size:19px;font-weight:700;">MealCraft</div>
       <div style="font-size:12px;opacity:0.92;margin-top:2px;">日常菜谱规划与一站式食材采买统计</div>
     </div>
@@ -107,13 +107,13 @@ func BuildInviteEmail(to, inviterName string, inv model.InviteCode, siteURL stri
         <strong>%s</strong> 邀请你加入 MealCraft，一起记录拿手菜、规划每周三餐并自动汇总采买清单。
       </p>
       %s
-      <div style="margin:20px 0;padding:16px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;text-align:center;">
-        <div style="font-size:12px;color:#92400e;margin-bottom:6px;">你的专属邀请码</div>
+      <div style="margin:20px 0;padding:16px;background:#fff5ef;border:1px solid #ffd3bd;border-radius:12px;text-align:center;">
+        <div style="font-size:12px;color:#883820;margin-bottom:6px;">你的专属邀请码</div>
         <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:24px;font-weight:700;letter-spacing:2px;color:#1c1917;">%s</div>
         <div style="font-size:12px;color:#78716c;margin-top:8px;">%s · 有效期至 %s</div>
       </div>
       <div style="text-align:center;margin:22px 0 16px;">
-        <a href="%s" style="display:inline-block;background:#d97706;color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:12px;font-weight:600;font-size:15px;">立即接受邀请并注册</a>
+        <a href="%s" style="display:inline-block;background:#cc5230;color:#ffffff;text-decoration:none;padding:12px 26px;border-radius:12px;font-weight:600;font-size:15px;">立即接受邀请并注册</a>
       </div>
       <p style="margin:14px 0 0;font-size:12px;line-height:1.6;color:#a8a29e;word-break:break-all;">
         如果按钮无法点击，请复制以下链接到浏览器打开：<br/>%s
@@ -209,16 +209,16 @@ func BuildPlanShareEmail(plan model.MealPlan, opts PlanEmailOptions) Message {
 			var dishNames []string
 			var pillsHTML strings.Builder
 			for _, it := range slotItems {
-				dishNames = append(dishNames, it.DishName)
+				dishNames = append(dishNames, it.Label())
 				dotColor := categoryDotColor(it.Category)
 				pillsHTML.WriteString(fmt.Sprintf(
-					`<span style="display:inline-block;margin:2px 6px 2px 0;padding:4px 10px;border-radius:8px;background:#faf8f5;border:1px solid #e7e5e4;font-size:13px;color:#1c1917;font-weight:500;"><span style="display:inline-block;width:7px;height:7px;border-radius:50%%;background:%s;margin-right:6px;vertical-align:middle;"></span>%s</span>`,
-					dotColor, html.EscapeString(it.DishName),
+					`<span style="display:inline-block;margin:2px 6px 2px 0;padding:4px 10px;border-radius:8px;background:#faf7f6;border:1px solid #e7e5e4;font-size:13px;color:#1c1917;font-weight:500;"><span style="display:inline-block;width:7px;height:7px;border-radius:50%%;background:%s;margin-right:6px;vertical-align:middle;"></span>%s</span>`,
+					dotColor, html.EscapeString(it.Label()),
 				))
 			}
 			mealTextLines = append(mealTextLines, fmt.Sprintf("  %s：%s", mLabel, strings.Join(dishNames, "、")))
 			mealRowsHTML.WriteString(fmt.Sprintf(
-				`<tr><td style="padding:5px 10px 5px 0;vertical-align:top;white-space:nowrap;width:48px;"><span style="display:inline-block;padding:2px 7px;border-radius:6px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:600;">%s</span></td><td style="padding:4px 0;vertical-align:top;">%s</td></tr>`,
+				`<tr><td style="padding:5px 10px 5px 0;vertical-align:top;white-space:nowrap;width:48px;"><span style="display:inline-block;padding:2px 7px;border-radius:6px;background:#ffe9dd;color:#883820;font-size:11px;font-weight:600;">%s</span></td><td style="padding:4px 0;vertical-align:top;">%s</td></tr>`,
 				html.EscapeString(mLabel), pillsHTML.String(),
 			))
 		}
@@ -260,7 +260,7 @@ func BuildPlanShareEmail(plan model.MealPlan, opts PlanEmailOptions) Message {
 				}
 				textBuf.WriteString("【" + label + "】\n")
 				groceryHTML.WriteString(fmt.Sprintf(
-					`<div style="margin-top:14px;margin-bottom:6px;font-size:12px;font-weight:700;color:%s;">%s（%d 项）</div><table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%%" style="border:1px solid #f0ece6;border-radius:10px;overflow:hidden;">`,
+					`<div style="margin-top:14px;margin-bottom:6px;font-size:12px;font-weight:700;color:%s;">%s（%d 项）</div><table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%%" style="border:1px solid #eee8e6;border-radius:10px;overflow:hidden;">`,
 					tagColor, html.EscapeString(label), len(list),
 				))
 				for _, g := range list {
@@ -281,7 +281,7 @@ func BuildPlanShareEmail(plan model.MealPlan, opts PlanEmailOptions) Message {
 							<td style="padding:8px 12px;border-bottom:1px solid #f5f5f4;font-size:13px;%s">
 								<span style="display:inline-block;padding:1px 6px;border-radius:4px;background:%s;color:%s;font-size:10px;font-weight:600;margin-right:8px;">%s</span>%s
 							</td>
-							<td style="padding:8px 12px;border-bottom:1px solid #f5f5f4;font-size:13px;font-weight:600;color:#b45309;text-align:right;white-space:nowrap;">%s</td>
+							<td style="padding:8px 12px;border-bottom:1px solid #f5f5f4;font-size:13px;font-weight:600;color:#a84325;text-align:right;white-space:nowrap;">%s</td>
 						</tr>`,
 						nameStyle, tagBg, tagColor, html.EscapeString(shortKindLabel(g.Kind)), html.EscapeString(g.Name), html.EscapeString(amount),
 					))
@@ -290,7 +290,7 @@ func BuildPlanShareEmail(plan model.MealPlan, opts PlanEmailOptions) Message {
 			}
 
 			renderGroup("食材", "#ecfdf5", "#047857", ingItems)
-			renderGroup("调料", "#fffbeb", "#b45309", seaItems)
+			renderGroup("调料", "#fff5ef", "#a84325", seaItems)
 		}
 	}
 
@@ -312,7 +312,7 @@ func BuildPlanShareEmail(plan model.MealPlan, opts PlanEmailOptions) Message {
 	noteBlock := ""
 	if strings.TrimSpace(opts.Note) != "" {
 		noteBlock = fmt.Sprintf(
-			`<div style="margin:0 0 18px;padding:12px 14px;background:#fffbeb;border-left:3px solid #d97706;border-radius:8px;font-size:13px;line-height:1.6;color:#78350f;">%s</div>`,
+			`<div style="margin:0 0 18px;padding:12px 14px;background:#fff5ef;border-left:3px solid #cc5230;border-radius:8px;font-size:13px;line-height:1.6;color:#702f1e;">%s</div>`,
 			strings.ReplaceAll(html.EscapeString(strings.TrimSpace(opts.Note)), "\n", "<br/>"),
 		)
 	}
@@ -321,7 +321,7 @@ func BuildPlanShareEmail(plan model.MealPlan, opts PlanEmailOptions) Message {
 	if planURL != "" {
 		escURL := html.EscapeString(planURL)
 		ctaBlock = fmt.Sprintf(
-			`<div style="text-align:center;margin-top:22px;"><a href="%s" style="display:inline-block;background:#d97706;color:#ffffff;text-decoration:none;padding:10px 22px;border-radius:10px;font-weight:600;font-size:14px;">在 MealCraft 中打开此菜谱</a></div>`,
+			`<div style="text-align:center;margin-top:22px;"><a href="%s" style="display:inline-block;background:#cc5230;color:#ffffff;text-decoration:none;padding:10px 22px;border-radius:10px;font-weight:600;font-size:14px;">在 MealCraft 中打开此菜谱</a></div>`,
 			escURL,
 		)
 	}
@@ -355,9 +355,9 @@ func BuildPlanShareEmail(plan model.MealPlan, opts PlanEmailOptions) Message {
 	}
 
 	body := fmt.Sprintf(`<!doctype html>
-<html><body style="margin:0;padding:20px;background:#faf8f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;color:#292524;">
+<html><body style="margin:0;padding:20px;background:#faf7f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;color:#292524;">
   <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e7e5e4;border-radius:18px;overflow:hidden;">
-    <div style="background:#d97706;padding:20px 24px;color:#ffffff;">
+    <div style="background:#cc5230;padding:20px 24px;color:#ffffff;">
       <div style="font-size:12px;opacity:0.9;letter-spacing:0.4px;">%s</div>
       <div style="font-size:21px;font-weight:700;margin-top:4px;">%s</div>
       <div style="font-size:12px;opacity:0.92;margin-top:4px;">%s</div>
@@ -365,7 +365,7 @@ func BuildPlanShareEmail(plan model.MealPlan, opts PlanEmailOptions) Message {
     <div style="padding:22px 24px;">
       %s
       <h3 style="margin:0 0 10px;font-size:15px;color:#1c1917;">菜谱一览</h3>
-      <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%%" style="border:1px solid #f0ece6;border-radius:12px;overflow:hidden;">
+      <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%%" style="border:1px solid #eee8e6;border-radius:12px;overflow:hidden;">
         %s
       </table>
       %s
@@ -409,7 +409,7 @@ func categoryDotColor(cat string) string {
 	case "凉菜":
 		return "#14b8a6"
 	case "早餐":
-		return "#eab308"
+		return "#818cf8"
 	default:
 		return "#a8a29e"
 	}

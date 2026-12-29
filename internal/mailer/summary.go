@@ -80,7 +80,7 @@ func BuildWeeklySummaryEmail(to []string, sum WeeklySummary) Message {
 		} else if n > 4 {
 			size = 16
 		}
-		return fmt.Sprintf(`<td style="width:25%%;padding:4px;vertical-align:top;"><div style="background:#faf8f5;border:1px solid #f0ece6;border-radius:12px;padding:12px 6px;text-align:center;">
+		return fmt.Sprintf(`<td style="width:25%%;padding:4px;vertical-align:top;"><div style="background:#faf7f6;border:1px solid #eee8e6;border-radius:12px;padding:12px 6px;text-align:center;">
 			<div style="font-size:%dpx;font-weight:700;color:#1c1917;line-height:1.25;min-height:28px;word-break:break-all;">%s</div>
 			<div style="font-size:11px;color:#78716c;margin-top:4px;">%s</div></div></td>`, size, html.EscapeString(value), html.EscapeString(label))
 	}
@@ -100,7 +100,7 @@ func BuildWeeklySummaryEmail(to []string, sum WeeklySummary) Message {
 		c := sum.MealCounts[m]
 		mealDistText = append(mealDistText, fmt.Sprintf("%s %d", mealLabels[m], c))
 		mealDist.WriteString(fmt.Sprintf(
-			`<span style="display:inline-block;margin:3px 6px 3px 0;padding:4px 10px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:600;">%s · %d</span>`,
+			`<span style="display:inline-block;margin:3px 6px 3px 0;padding:4px 10px;border-radius:999px;background:#ffe9dd;color:#883820;font-size:12px;font-weight:600;">%s · %d</span>`,
 			html.EscapeString(mealLabels[m]), c,
 		))
 	}
@@ -142,7 +142,7 @@ func BuildWeeklySummaryEmail(to []string, sum WeeklySummary) Message {
 			}
 			text.WriteString(fmt.Sprintf("  %s：%s%s\n", mealLabels[m.MealType], desc, extra))
 			rows.WriteString(fmt.Sprintf(
-				`<div style="margin:2px 0;font-size:13px;line-height:1.6;color:#292524;"><span style="display:inline-block;min-width:34px;padding:1px 6px;margin-right:6px;border-radius:6px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:600;text-align:center;">%s</span>%s<span style="color:#a8a29e;font-size:11px;">%s</span></div>`,
+				`<div style="margin:2px 0;font-size:13px;line-height:1.6;color:#292524;"><span style="display:inline-block;min-width:34px;padding:1px 6px;margin-right:6px;border-radius:6px;background:#ffe9dd;color:#883820;font-size:11px;font-weight:600;text-align:center;">%s</span>%s<span style="color:#a8a29e;font-size:11px;">%s</span></div>`,
 				html.EscapeString(mealLabels[m.MealType]), html.EscapeString(desc), html.EscapeString(extra),
 			))
 		}
@@ -163,7 +163,7 @@ func BuildWeeklySummaryEmail(to []string, sum WeeklySummary) Message {
 		for i, it := range items {
 			parts = append(parts, fmt.Sprintf("%s(%d)", it.Name, it.Count))
 			b.WriteString(fmt.Sprintf(
-				`<tr><td style="padding:6px 0;font-size:13px;color:#57534e;width:22px;">%d.</td><td style="padding:6px 0;font-size:13px;color:#1c1917;font-weight:500;">%s</td><td style="padding:6px 0;font-size:12px;color:#b45309;text-align:right;white-space:nowrap;">%d %s</td></tr>`,
+				`<tr><td style="padding:6px 0;font-size:13px;color:#57534e;width:22px;">%d.</td><td style="padding:6px 0;font-size:13px;color:#1c1917;font-weight:500;">%s</td><td style="padding:6px 0;font-size:12px;color:#a84325;text-align:right;white-space:nowrap;">%d %s</td></tr>`,
 				i+1, html.EscapeString(it.Name), it.Count, unit,
 			))
 		}
@@ -187,9 +187,9 @@ func BuildWeeklySummaryEmail(to []string, sum WeeklySummary) Message {
 		}
 		titleHTML := html.EscapeString(p.Title)
 		if base != "" {
-			titleHTML = fmt.Sprintf(`<a href="%s" style="color:#b45309;text-decoration:none;">%s</a>`, html.EscapeString(fmt.Sprintf("%s/plans/%d", base, p.ID)), titleHTML)
+			titleHTML = fmt.Sprintf(`<a href="%s" style="color:#a84325;text-decoration:none;">%s</a>`, html.EscapeString(fmt.Sprintf("%s/plans/%d", base, p.ID)), titleHTML)
 		}
-		return fmt.Sprintf(`<div style="padding:10px 12px;margin-top:6px;border:1px solid #f0ece6;border-radius:10px;"><div style="font-size:14px;font-weight:600;color:#1c1917;">%s</div><div style="font-size:12px;color:#78716c;margin-top:2px;">%s</div></div>`,
+		return fmt.Sprintf(`<div style="padding:10px 12px;margin-top:6px;border:1px solid #eee8e6;border-radius:10px;"><div style="font-size:14px;font-weight:600;color:#1c1917;">%s</div><div style="font-size:12px;color:#78716c;margin-top:2px;">%s</div></div>`,
 			titleHTML, html.EscapeString(meta))
 	}
 	var plansHTML strings.Builder
@@ -209,13 +209,13 @@ func BuildWeeklySummaryEmail(to []string, sum WeeklySummary) Message {
 
 	emptyHint := ""
 	if sum.TotalLogs == 0 {
-		emptyHint = `<div style="margin:16px 0 0;padding:12px 14px;background:#fffbeb;border-left:3px solid #d97706;border-radius:8px;font-size:13px;line-height:1.6;color:#78350f;">这一周还没有饮食记录。随手拍下每一餐，下周的总结会更丰富哦～</div>`
+		emptyHint = `<div style="margin:16px 0 0;padding:12px 14px;background:#fff5ef;border-left:3px solid #cc5230;border-radius:8px;font-size:13px;line-height:1.6;color:#702f1e;">这一周还没有饮食记录。随手拍下每一餐，下周的总结会更丰富哦～</div>`
 		text.WriteString("\n这一周还没有饮食记录，随手记录每一餐吧。\n")
 	}
 
 	cta := ""
 	if base != "" {
-		cta = fmt.Sprintf(`<div style="text-align:center;margin-top:24px;"><a href="%s/logs" style="display:inline-block;background:#d97706;color:#ffffff;text-decoration:none;padding:10px 22px;border-radius:10px;font-weight:600;font-size:14px;">打开 MealCraft 查看饮食日记</a></div>`, html.EscapeString(base))
+		cta = fmt.Sprintf(`<div style="text-align:center;margin-top:24px;"><a href="%s/logs" style="display:inline-block;background:#cc5230;color:#ffffff;text-decoration:none;padding:10px 22px;border-radius:10px;font-weight:600;font-size:14px;">打开 MealCraft 查看饮食日记</a></div>`, html.EscapeString(base))
 		text.WriteString("\n在线查看：" + base + "/logs\n")
 	}
 
@@ -225,9 +225,9 @@ func BuildWeeklySummaryEmail(to []string, sum WeeklySummary) Message {
 	}
 
 	body := fmt.Sprintf(`<!doctype html>
-<html><body style="margin:0;padding:20px;background:#faf8f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;color:#292524;">
+<html><body style="margin:0;padding:20px;background:#faf7f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;color:#292524;">
   <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e7e5e4;border-radius:18px;overflow:hidden;">
-    <div style="background:#d97706;padding:20px 24px;color:#ffffff;">
+    <div style="background:#cc5230;padding:20px 24px;color:#ffffff;">
       <div style="font-size:12px;opacity:0.9;letter-spacing:0.4px;">MEALCRAFT · 每周餐饮总结</div>
       <div style="font-size:21px;font-weight:700;margin-top:4px;">这一周，吃得怎么样？</div>
       <div style="font-size:12px;opacity:0.92;margin-top:4px;">%s</div>
@@ -237,7 +237,7 @@ func BuildWeeklySummaryEmail(to []string, sum WeeklySummary) Message {
       <div style="margin-top:12px;">%s</div>
       %s
       <h3 style="margin:22px 0 8px;font-size:15px;color:#1c1917;">每日记录</h3>
-      <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%%" style="border:1px solid #f0ece6;border-radius:12px;overflow:hidden;">%s</table>
+      <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%%" style="border:1px solid #eee8e6;border-radius:12px;overflow:hidden;">%s</table>
       %s
       %s
       %s

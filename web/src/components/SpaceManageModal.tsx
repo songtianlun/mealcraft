@@ -258,7 +258,7 @@ export function SpaceManageModal({
               type="button"
               onClick={() => setTab('members')}
               className={`py-2 rounded-lg text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                tab === 'members' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-500'
+                tab === 'members' ? 'bg-raised text-stone-900 shadow-xs' : 'text-stone-500'
               }`}
             >
               <Users className="w-4 h-4" />
@@ -269,7 +269,7 @@ export function SpaceManageModal({
                 type="button"
                 onClick={() => setTab('invite')}
                 className={`py-2 rounded-lg text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                  tab === 'invite' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-500'
+                  tab === 'invite' ? 'bg-raised text-stone-900 shadow-xs' : 'text-stone-500'
                 }`}
               >
                 <UserPlus className="w-4 h-4" />
@@ -282,7 +282,7 @@ export function SpaceManageModal({
               type="button"
               onClick={() => setTab('settings')}
               className={`py-2 rounded-lg text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                tab === 'settings' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-500'
+                tab === 'settings' ? 'bg-raised text-stone-900 shadow-xs' : 'text-stone-500'
               }`}
             >
               <Pencil className="w-4 h-4" />
@@ -294,7 +294,7 @@ export function SpaceManageModal({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           {toast && (
-            <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">
+            <div className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-800">
               {toast}
             </div>
           )}
@@ -319,7 +319,7 @@ export function SpaceManageModal({
                   return (
                     <div
                       key={m.user_id}
-                      className="px-4 py-3 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                      className="px-4 py-3 bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                     >
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-sm text-stone-900">
@@ -331,7 +331,7 @@ export function SpaceManageModal({
                             m.role === 'owner'
                               ? 'bg-brand-100 text-brand-800'
                               : m.role === 'editor'
-                              ? 'bg-emerald-100 text-emerald-800'
+                              ? 'bg-amber-100 text-amber-800'
                               : 'bg-sky-100 text-sky-800'
                           }`}
                         >
@@ -374,7 +374,7 @@ export function SpaceManageModal({
                   type="button"
                   onClick={() => setInviteMode('user')}
                   className={`py-2 rounded-lg text-xs font-medium transition cursor-pointer ${
-                    inviteMode === 'user' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-500'
+                    inviteMode === 'user' ? 'bg-raised text-stone-900 shadow-xs' : 'text-stone-500'
                   }`}
                 >
                   站内邀请已有用户
@@ -383,7 +383,7 @@ export function SpaceManageModal({
                   type="button"
                   onClick={() => setInviteMode('link')}
                   className={`py-2 rounded-lg text-xs font-medium transition cursor-pointer ${
-                    inviteMode === 'link' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-500'
+                    inviteMode === 'link' ? 'bg-raised text-stone-900 shadow-xs' : 'text-stone-500'
                   }`}
                 >
                   生成邀请码 / 链接
@@ -403,8 +403,8 @@ export function SpaceManageModal({
                       onClick={() => setInviteRole('editor')}
                       className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                         inviteRole === 'editor'
-                          ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
-                          : 'bg-white border-stone-200 text-stone-600'
+                          ? 'bg-amber-50 border-amber-400 text-amber-900'
+                          : 'bg-surface border-stone-200 text-stone-600'
                       }`}
                     >
                       <div className="font-semibold text-sm">参与（协同编辑）</div>
@@ -416,7 +416,7 @@ export function SpaceManageModal({
                       className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                         inviteRole === 'viewer'
                           ? 'bg-sky-50 border-sky-400 text-sky-900'
-                          : 'bg-white border-stone-200 text-stone-600'
+                          : 'bg-surface border-stone-200 text-stone-600'
                       }`}
                     >
                       <div className="font-semibold text-sm">旁观（只读）</div>
@@ -437,8 +437,8 @@ export function SpaceManageModal({
                             onClick={() => setInviteUsername(c.username)}
                             className={`text-xs px-2.5 py-1.5 rounded-lg border transition cursor-pointer ${
                               inviteUsername === c.username
-                                ? 'bg-brand-600 text-white border-brand-600'
-                                : 'bg-white text-stone-700 border-stone-200 hover:border-brand-400'
+                                ? 'bg-primary text-white border-primary'
+                                : 'bg-surface text-stone-700 border-stone-200 hover:border-brand-400'
                             }`}
                           >
                             {c.display_name || c.username} (@{c.username})
@@ -452,7 +452,7 @@ export function SpaceManageModal({
                       placeholder="输入对方用户名"
                       value={inviteUsername}
                       onChange={(e) => setInviteUsername(e.target.value)}
-                      className="w-full h-11 px-3.5 rounded-xl border border-stone-300 bg-white text-sm"
+                      className="w-full h-11 px-3.5 rounded-xl border border-stone-300 bg-surface text-sm"
                     />
                   </div>
                 ) : (
@@ -466,7 +466,7 @@ export function SpaceManageModal({
                         min={0}
                         value={linkMaxUses}
                         onChange={(e) => setLinkMaxUses(Number(e.target.value))}
-                        className="w-full h-11 px-3 rounded-xl border border-stone-300 bg-white text-sm"
+                        className="w-full h-11 px-3 rounded-xl border border-stone-300 bg-surface text-sm"
                       />
                     </div>
                     <div>
@@ -478,7 +478,7 @@ export function SpaceManageModal({
                         min={0}
                         value={linkDays}
                         onChange={(e) => setLinkDays(Number(e.target.value))}
-                        className="w-full h-11 px-3 rounded-xl border border-stone-300 bg-white text-sm"
+                        className="w-full h-11 px-3 rounded-xl border border-stone-300 bg-surface text-sm"
                       />
                     </div>
                   </div>
@@ -487,7 +487,7 @@ export function SpaceManageModal({
                 <button
                   type="submit"
                   disabled={inviting}
-                  className="w-full h-11 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm disabled:opacity-50 cursor-pointer"
+                  className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold text-sm disabled:opacity-50 cursor-pointer"
                 >
                   {inviting
                     ? '处理中...'
@@ -508,7 +508,7 @@ export function SpaceManageModal({
                       return (
                         <div
                           key={inv.id}
-                          className="px-3.5 py-3 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                          className="px-3.5 py-3 bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                         >
                           <div className="space-y-0.5">
                             <div className="flex items-center gap-2 flex-wrap">
@@ -524,7 +524,7 @@ export function SpaceManageModal({
                               <span
                                 className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
                                   inv.role === 'editor'
-                                    ? 'bg-emerald-100 text-emerald-800'
+                                    ? 'bg-amber-100 text-amber-800'
                                     : 'bg-sky-100 text-sky-800'
                                 }`}
                               >
@@ -555,7 +555,7 @@ export function SpaceManageModal({
                                   className="h-8 px-2.5 rounded-lg text-xs bg-stone-100 text-stone-700 inline-flex items-center gap-1 cursor-pointer"
                                 >
                                   {copiedId === `c-${inv.id}` ? (
-                                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                    <Check className="w-3.5 h-3.5 text-amber-600" />
                                   ) : (
                                     <Copy className="w-3.5 h-3.5" />
                                   )}
@@ -567,7 +567,7 @@ export function SpaceManageModal({
                                   className="h-8 px-2.5 rounded-lg text-xs bg-brand-50 text-brand-800 inline-flex items-center gap-1 cursor-pointer"
                                 >
                                   {copiedId === `u-${inv.id}` ? (
-                                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                    <Check className="w-3.5 h-3.5 text-amber-600" />
                                   ) : (
                                     <Link2 className="w-3.5 h-3.5" />
                                   )}
@@ -619,7 +619,7 @@ export function SpaceManageModal({
                   <button
                     type="submit"
                     disabled={savingSettings}
-                    className="w-full sm:w-auto h-11 px-6 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                    className="w-full sm:w-auto h-11 px-6 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
                   >
                     {savingSettings ? '保存中...' : '保存空间信息'}
                   </button>

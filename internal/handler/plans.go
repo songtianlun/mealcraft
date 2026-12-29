@@ -74,8 +74,9 @@ func (s *Server) handleCreatePlan(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "读取菜品库失败")
 		return
 	}
+	dishes = service.HomemadeDishes(dishes)
 	if len(dishes) == 0 {
-		writeError(w, http.StatusBadRequest, "当前空间菜品库还是空的，请先录入几道拿手菜或导入示例菜谱")
+		writeError(w, http.StatusBadRequest, "当前空间还没有自己做的菜品，请先录入几道拿手菜或导入示例菜谱")
 		return
 	}
 
@@ -191,8 +192,9 @@ func (s *Server) handleRegeneratePlan(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "读取菜品库失败")
 		return
 	}
+	dishes = service.HomemadeDishes(dishes)
 	if len(dishes) == 0 {
-		writeError(w, http.StatusBadRequest, "当前空间菜品库为空，无法生成菜谱")
+		writeError(w, http.StatusBadRequest, "当前空间没有自己做的菜品，无法生成菜谱")
 		return
 	}
 

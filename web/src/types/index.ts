@@ -124,6 +124,18 @@ export interface DishIngredient {
   note?: string
 }
 
+/** Where a dish comes from. Independent from category; takeout dishes carry no ingredients. */
+export type DishSource = 'homemade' | 'takeout'
+
+export const DISH_SOURCE_LABELS: Record<DishSource, string> = {
+  homemade: '自己做',
+  takeout: '外卖',
+}
+
+export function isTakeout(d: { source?: DishSource }): boolean {
+  return d.source === 'takeout'
+}
+
 export interface Dish {
   id: number
   user_id: number
@@ -131,6 +143,9 @@ export interface Dish {
   name: string
   category: string
   meal_types: MealType[]
+  source: DishSource
+  /** Restaurant name, takeout only. */
+  shop: string
   notes: string
   image_url?: string
   ingredients: DishIngredient[]
@@ -220,6 +235,8 @@ export interface PlanItem {
   dish_id: number
   dish_name: string
   category: string
+  source?: DishSource
+  shop?: string
   servings: number
   position: number
   ingredients?: DishIngredient[]

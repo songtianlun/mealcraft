@@ -3,13 +3,14 @@ import {
   DAY_LABELS,
   MEAL_LABELS,
   formatQty,
+  isTakeout,
   type GroceryItem,
   type MealPlan,
   type MealType,
   type PlanItem,
 } from '../types'
 
-export type PosterTheme = 'warm' | 'minimal' | 'dark'
+export type PosterTheme = 'coral' | 'minimal' | 'dark'
 
 export interface PosterOptions {
   spaceName?: string
@@ -42,27 +43,27 @@ interface Palette {
 }
 
 const PALETTES: Record<PosterTheme, Palette> = {
-  warm: {
-    outerBg: '#F5EFE6',
+  coral: {
+    outerBg: '#FBEFEA',
     cardBg: '#FFFFFF',
-    cardBorder: '#E7DDD0',
-    accentStart: '#D97706',
-    accentEnd: '#EA580C',
-    title: '#1C1917',
-    subtitle: '#57534E',
-    muted: '#8C847B',
-    divider: '#EFE9E1',
-    dayBg: '#FEF3C7',
-    dayText: '#92400E',
-    dishBg: '#FAF7F2',
-    dishBorder: '#E7E0D5',
-    dishText: '#292524',
-    chipBg: '#F5F0E8',
-    chipText: '#57534E',
-    qtyText: '#B45309',
-    checkBorder: '#D6CFC5',
-    checkFill: '#059669',
-    sectionBg: '#FCFBF8',
+    cardBorder: '#F1DED7',
+    accentStart: '#F9916C',
+    accentEnd: '#CC5230',
+    title: '#1A1716',
+    subtitle: '#544E4B',
+    muted: '#8C8481',
+    divider: '#F1EBE9',
+    dayBg: '#FFE9DD',
+    dayText: '#883820',
+    dishBg: '#FCF9F8',
+    dishBorder: '#EBE3E0',
+    dishText: '#292523',
+    chipBg: '#F7F1EF',
+    chipText: '#544E4B',
+    qtyText: '#CC5230',
+    checkBorder: '#D8CECA',
+    checkFill: '#CC5230',
+    sectionBg: '#FDFBFA',
   },
   minimal: {
     outerBg: '#F4F4F5',
@@ -87,26 +88,26 @@ const PALETTES: Record<PosterTheme, Palette> = {
     sectionBg: '#FAFAFA',
   },
   dark: {
-    outerBg: '#141210',
-    cardBg: '#1E1B18',
-    cardBorder: '#322D28',
-    accentStart: '#F59E0B',
-    accentEnd: '#EA580C',
-    title: '#FAF8F5',
-    subtitle: '#B8AFA6',
-    muted: '#7E756D',
-    divider: '#2C2722',
-    dayBg: '#33281A',
-    dayText: '#FBBF24',
-    dishBg: '#27231F',
-    dishBorder: '#3A342E',
-    dishText: '#F5F0EB',
-    chipBg: '#2B2622',
-    chipText: '#B8AFA6',
-    qtyText: '#FBBF24',
-    checkBorder: '#524940',
-    checkFill: '#10B981',
-    sectionBg: '#231F1B',
+    outerBg: '#131110',
+    cardBg: '#1C1918',
+    cardBorder: '#342E2C',
+    accentStart: '#F9916C',
+    accentEnd: '#D65F3D',
+    title: '#F4F1F0',
+    subtitle: '#BEB6B2',
+    muted: '#8F8682',
+    divider: '#2B2624',
+    dayBg: '#3C261C',
+    dayText: '#FFB799',
+    dishBg: '#262120',
+    dishBorder: '#383230',
+    dishText: '#EDE8E6',
+    chipBg: '#2B2624',
+    chipText: '#BEB6B2',
+    qtyText: '#FFB799',
+    checkBorder: '#504844',
+    checkFill: '#D65F3D',
+    sectionBg: '#201D1C',
   },
 }
 
@@ -117,13 +118,13 @@ const CAT_COLORS: Record<string, string> = {
   汤羹: '#0EA5E9',
   主食: '#FB923C',
   凉菜: '#14B8A6',
-  早餐: '#EAB308',
+  早餐: '#818CF8',
   其他: '#A8A29E',
 }
 
 const MEAL_STYLE: Record<MealType, { bg: string; text: string }> = {
-  breakfast: { bg: '#FEF9C3', text: '#854D0E' },
-  lunch: { bg: '#FEF3C7', text: '#92400E' },
+  breakfast: { bg: '#FEF3C7', text: '#B45309' },
+  lunch: { bg: '#FFEDD5', text: '#C2410C' },
   dinner: { bg: '#E0E7FF', text: '#3730A3' },
   snack: { bg: '#F5F5F4', text: '#57534E' },
 }
@@ -204,7 +205,7 @@ function layoutDishPills(
 
   for (const item of items) {
     const suffix = item.servings !== 1 ? ` ×${item.servings}` : ''
-    const label = `${item.dish_name}${suffix}`
+    const label = `${item.dish_name}${isTakeout(item) ? '（外卖）' : ''}${suffix}`
     const textW = ctx.measureText(label).width
     const w = Math.min(maxWidth, Math.ceil(textW + 34)) // dot + padding
     if (curX > 0 && curX + w > maxWidth) {
