@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+      <stop offset="0%" stop-color="#f3845c"/>
+      <stop offset="50%" stop-color="#de5c38"/>
+      <stop offset="100%" stop-color="#b93e20"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.76" cy="0.24" r="0.55">
+      <stop offset="0%" stop-color="#ffd9c4" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#ffd9c4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ivory" x1="0.4" y1="0" x2="0.6" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#ffefe6"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="116" fill="url(#glow)"/>
+  <path d="M 358 122 C 362 148 370 156 396 160 C 370 164 362 172 358 198 C 354 172 346 164 320 160 C 346 156 354 148 358 122 Z" fill="#ffe4d4"/>
+  <circle cx="256" cy="170" r="21" fill="#ffd6c1"/>
+  <path d="M 126 332 C 126 252 182 202 256 202 C 330 202 386 252 386 332 Q 386 340 378 340 H 134 Q 126 340 126 332 Z" fill="url(#ivory)"/>
+  <path d="M 166 304 C 170 266 198 238 236 230" fill="none" stroke="#e2633f" stroke-opacity="0.20" stroke-width="15" stroke-linecap="round"/>
+  <rect x="106" y="362" width="300" height="28" rx="14" fill="#ffd6c1"/>
+</svg>
